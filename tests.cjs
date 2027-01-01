@@ -11,7 +11,7 @@ assert.equal(JSON.stringify(browser.Lab.run()), JSON.stringify(Lab.run()));
 assert.deepEqual(Lab.run(), Lab.run());
 assert.notDeepEqual(Lab.run({seed: 1}).requests, Lab.run({seed: 73}).requests);
 assert.equal(Lab.run().synthetic, true);
-assert.deepEqual(Lab.methods, ['B0','B1','B3','B10','FIFO60','B11','B13','Shadow','Active']);
+assert.deepEqual(Lab.methods, ['B0','B1','B3','B10','FIFO60','B11','B13','Shadow','Active','Guard']);
 for (const args of [{n:0}, {n:201}, {n:NaN}, {seed:-1}, {seed:4294967296},
   {method:'constructor'}, {method: '__proto__'}, {scenario:'online'}]) {
   assert.throws(() => Lab.run(args), RangeError);
@@ -69,12 +69,12 @@ function inspect(r, withQueue = false) {
       continue;
     }
     assert.ok(q.admit >= q.arrival && q.admit < q.end);
-    if (['B11','B13','Shadow','Active'].includes(method)) assert.ok(q.admit >= q.ready);
+    if (['B11','B13','Shadow','Active','Guard'].includes(method)) assert.ok(q.admit >= q.ready);
     if (method === 'B10') assert.ok(q.admit - q.start < 16);
-    if (['B11','FIFO60','B13','Shadow','Active'].includes(method)) {
+    if (['B11','FIFO60','B13','Shadow','Active','Guard'].includes(method)) {
       assert.ok(q.admit - q.start < 60);
       assert.equal(q.timer, 58);
-      if (withQueue && method !== 'B13' && method !== 'Active' && method !== 'Shadow') {
+      if (withQueue && method !== 'B13' && method !== 'Active' && method !== 'Shadow' && method !== 'Guard') {
         // Reconstruct competitors from observed endpoint intervals.
         const skipped = rows.slice(0, index).filter(x => x.arrival <= q.admit &&
           x.end > q.admit && (x.admit === null || x.admit > q.admit) &&
@@ -102,8 +102,8 @@ function inspect(r, withQueue = false) {
     }
   }
   assert.equal(s.bypasses, rows.filter(q => q.bypassed).length);
-  if (method !== 'B13' && method !== 'Active' && method !== 'Shadow') assert.equal(s.bypasses, 0);
-  if (['Shadow','Active'].includes(method)) {
+  if (method !== 'B13' && method !== 'Active' && method !== 'Shadow' && method !== 'Guard') assert.equal(s.bypasses, 0);
+  if (['Shadow','Active','Guard'].includes(method)) {
     let possible = 0, flagged = 0, samples=0;
     for (const q of rows) {
       const when = Math.max(q.ready,q.arrival);
@@ -128,9 +128,18 @@ function inspect(r, withQueue = false) {
           (!x.dispatch || x.dispatch>=q.dispatch));
         const head = ready[0];
         const contenders = !prior && t-head.start<43 ? ready.filter(x=>x.start-head.start<=9) : [];
-        const ref=contenders.find(x=>Math.max(x.ready,x.arrival)-x.start>=24)||head;
-        const alt=contenders.find(x=>x.readout.flag)||head;
-        assert.equal(q.id, method==='Active' ? alt.id : ref.id);
+        let ref=contenders.find(x=>Math.max(x.ready,x.arrival)-x.start>=24)||head;
+        let alt=contenders.find(x=>x.readout.flag)||head;
+        if (method==='Guard') {
+          const late = ready.find(x=>Math.max(x.ready,x.arrival)-x.start>=24);
+          ref = (prior?null:late)||head;
+          alt = prior || t-head.start>=32 || !late || late.start-head.start>12 ? head : late;
+          assert.equal(q.audit.ready,ready.length);
+          assert.equal(q.audit.gap,late?late.start-head.start:null);
+          assert.equal(q.audit.headAge,t-head.start);
+          assert.equal(q.audit.reason==='pass',q.id!==head.id);
+        }
+        assert.equal(q.id, method==='Shadow' ? ref.id : alt.id);
         const o=q.socket;
         assert.equal(o.head,head.id);
         assert.equal(o.reference,ref.id);
@@ -181,7 +190,7 @@ function inspect(r, withQueue = false) {
   elapsed.sort((a,b) => a-b);
   assert.equal(s.p95, elapsed[Math.ceil(0.95 * elapsed.length)-1] ?? 0);
   assert.equal(s.peak, Math.max(...occupancy));
-  if (['B11','FIFO60','B13','Shadow','Active'].includes(method)) assert.ok(Math.max(...waiting) <= 48);
+  if (['B11','FIFO60','B13','Shadow','Active','Guard'].includes(method)) assert.ok(Math.max(...waiting) <= 48);
   assert.deepEqual(Lab.at(r,r.duration+5).summary, s);
   assert.equal(Lab.at(r,-1).t, 0);
 
@@ -321,3 +330,53 @@ for (const scenario of ['four','eight','overload']) {
  assert.throws(()=>inspect(r),assert.AssertionError);
 }
 console.log('PASS | observed inputs, matched shadow, activity gates, group release and 3 feature-tamper controls');
+
+const guard = vm.runInNewContext(Lab.code('Guard')+'\nGuard');
+const early16={readable:true,observedAge:11,age:31};
+const delayed16={readable:true,observedAge:24,age:19};
+assert.equal(guard([early16,delayed16],false),delayed16);
+assert.equal(guard([early16,delayed16],true),early16);
+for (const head of [{...early16,age:32},{...early16,observedAge:24},{...early16,inert:true}])
+  assert.equal(guard([head,delayed16],false),head);
+assert.equal(guard([early16,{...delayed16,age:18}],false),early16);
+assert.equal(guard([early16,{...delayed16,observedAge:23}],false),early16);
+assert.equal(guard([early16,{...delayed16,inert:true}],false),early16);
+assert.equal(guard([{readable:false}],false),undefined);
+for(const x of [0,1,4,500]) {
+  for (const k of [0,1,2,3,4,5]) {
+    const z=Lab.sequenceRule(x,x+k);
+    assert.equal(z.reason,!k?'stale':k<=4?'ok':'gap');
+    assert.equal(z.checkpoint,!k||k>4?x:x+k);
+  }
+}
+for(const y of [NaN,-1,undefined,0.5,'2'])assert.throws(()=>Lab.sequenceRule(0,y),RangeError);
+let telemetry=0,alerts=0,hidden=0;
+for (const n of [100,200]) for(const scenario of Lab.scenarios) {
+  const r=Lab.run({n,scenario,method:'Guard'});
+  const on=Lab.monitor(r),off=Lab.monitor(r,false),last=[0,0,0];
+  assert.equal(on.length,r.requests.filter(q=>q.serverAt!==null).length);
+  assert.equal(off.length,on.length);
+  for(let j=0;j<on.length;j++) {
+    const {t,channel,id,value,last:prior,injected,reason,held}=on[j];
+    assert.equal(t,r.requests[id-1].serverAt);
+    if (j) assert.ok(t>=on[j-1].t);
+    assert.deepEqual({...on[j],held:false},off[j]);
+    assert.equal(last[channel],prior);
+    assert.equal(held,value<=prior||value>prior+4);
+    if(!held)last[channel]=value;
+    assert.equal(last[channel],on[j].checkpoint);
+    if (injected==='hidden') {hidden++;assert.ok(!held)}
+    telemetry++;alerts+=Number(held);
+    assert.equal(reason==='ok',!held);
+  }
+}
+assert.ok(alerts>0&&hidden>0);
+const counters=[{pkg:1,s:0,uJ:2e6},{pkg:1,s:2,uJ:16e6},{pkg:1,s:5,uJ:61e6}];
+assert.deepEqual(Lab.energy(counters),{J:45,W:15,idleW:7,netJ:24});
+for(const f of [null,[],[...counters,null],[counters[0],null,counters[2]],...[
+ {pkg:2},{s:2},{s:NaN},{s:1},{uJ:0},{uJ:2},{uJ:16e6},{uJ:Infinity}
+].map(x=>[counters[0],counters[1],{...counters[2],...x}])]) {
+  assert.deepEqual(Lab.energy(f),{J:null,W:null,idleW:null,netJ:null});
+}
+assert.equal(Lab.energy([...counters.slice(0,2),{...counters[2],uJ:19e6}]).netJ,-18);
+console.log('PASS | Guard boundaries, two channels in '+telemetry+' synthetic messages, '+alerts+' flags, '+hidden+' intentionally invisible faults, unavailable/valid/reset counter fixtures');

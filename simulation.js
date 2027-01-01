@@ -9,7 +9,7 @@
   const config = Object.freeze({
     slots: 10, deadline: 95, queue: 48, ttl: 60, timer: 58, rounds: 3
   });
-  const methods = Object.freeze(['B0', 'B1', 'B3', 'B10', 'FIFO60', 'B11', 'B13', 'Shadow', 'Active']);
+  const methods = Object.freeze(['B0', 'B1', 'B3', 'B10', 'FIFO60', 'B11', 'B13', 'Shadow', 'Active', 'Guard']);
   const scenarios = Object.freeze(['steady', 'burst', 'slow', 'telemetry', 'four', 'eight', 'shift', 'overload']);
   const meta = Object.freeze({
     B0: 'Fixed ten-slot admission and a 100 ms handshake budget.',
@@ -20,6 +20,7 @@
     B11: 'Up to 48 pending. Dispatch the earliest released readable request.',
     Shadow: 'Read the synthetic socket features but retain B11 ordering.',
     Active: 'A toy delay index can trigger one bounded promotion under pressure.',
+    Guard: 'One bounded pass, reset the readable set after each grant.',
     B13: 'Prioritize late first readability once, then return to B11 after a bypass.'
   });
 
@@ -150,20 +151,28 @@
   function Active(entries, previous) {
     return promote(entries, previous, e => e.socket.flag);
   }
-  const rules = {B0, B1, B3, B10, FIFO60, B11, B13, Shadow, Active};
+  function Guard(entries, previous) {
+    const head = B11(entries);
+    if (!head || previous || head.inert || head.age >= 32 || head.observedAge >= 24) return head;
+    return entries.find(e => e.readable && !e.inert &&
+      head.age - e.age <= 12 && e.observedAge >= 24) || head;
+  }
+  const rules = {B0, B1, B3, B10, FIFO60, B11, B13, Shadow, Active, Guard};
+
 
   function code(method) {
     if (!methods.includes(method)) throw new RangeError('Unknown policy');
     const snippet = String(rules[method]);
     if (method === 'Shadow' || method === 'Active')
       return [inspectSocket, promote, Shadow, Active, B11].join('\n\n');
+    if (method === 'Guard') return [Guard, B11, B13].join('\n\n');
     if (method === 'B13') return snippet + '\n\n' + B11;
     return method === 'B1' || method === 'B3' ? snippet + '\n\n' + plan : snippet;
   }
 
   function episode(method, block, all, events, decisions) {
     const {probe, jobs} = block;
-    const monitoring = method === 'Active' || method === 'Shadow';
+    const monitoring = method === 'Guard' || method === 'Active' || method === 'Shadow';
     const buffered = monitoring || ['B11','FIFO60','B13'].includes(method);
     const brief = method === 'B10';
     const policy = buffered || brief
@@ -260,8 +269,16 @@
         if (monitoring) {
           const chosen = waiting[selected.index];
           // One-step counterfactual on this exact state. No future outcome enters the rule.
-          const alt = Active(candidates,lastBonus);
-          const reference = Shadow(candidates,lastBonus);
+          const alt = (method === "Guard" ? Guard : Active)(candidates,lastBonus);
+          const reference = (method === "Guard" ? B13 : Shadow)(candidates,lastBonus);
+          if (method === 'Guard') {
+            const oldestLate = candidates.find(e => e.readable && e.observedAge >= 24);
+            chosen.audit = {headAge: head.age, ready: candidates.filter(x=>x.readable).length,
+              firstLate: oldestLate ? waiting[oldestLate.index].id : null,
+              gap: oldestLate ? head.age - oldestLate.age : null, waiting: waiting.length,
+              reason: lastBonus ? 'prior' : head.age>=32 ? 'old' : head.observedAge>=24 ? 'priority'
+                : !oldestLate ? 'none' : head.age-oldestLate.age>12 ? 'gap' : 'pass'};
+          }
           chosen.socket = {
             head: waiting[head.index].id, alternative: waiting[alt.index].id,
             reference: waiting[reference.index].id,
@@ -423,7 +440,50 @@
     return {t, active, events: r.events.slice(Math.max(0, low - 15), low), summary};
   }
 
-  const Lab = Object.freeze({config, methods, scenarios, meta, run, compare, sensitivity, code, at});
+  // Application message monitor. The sequence check cannot read a hidden fault label.
+  function sequenceRule(last, value) {
+    if (!Number.isSafeInteger(last) || !Number.isSafeInteger(value) || last<0 || value<0) throw new RangeError('Invalid channel value');
+    const reason = value <= last ? 'stale' : value-last>4 ? 'gap' : 'ok';
+    return {reason, checkpoint: reason === 'ok' ? value : last};
+  }
+  function monitor(run, enforce = true) {
+    // Separate teaching stream, conditional on simulated arrival at the echo service.
+    // Every delivered message is associated with one channel. No effect on the queue.
+    const seen = new Map(), states = new Map();
+    const rand = draw(run.seed ^ 0x529);
+    const schedule = run.requests.filter(q=>q.serverAt!==null).sort((a,b)=>a.serverAt-b.serverAt || a.id-b.id);
+    const rows = [];
+    for (const q of schedule) {
+      const channel = q.server;
+      const last = seen.get(channel) || 0;
+      const sent = states.get(channel) || 0;
+      const v = rand(0,19);
+      const injected = v < 2 ? 'stale' : v === 2 ? 'gap' : v === 3 ? 'hidden' : 'clean';
+      const step = v === 4 ? 4 : 1;
+      const value = injected==='stale' ? sent : injected==='gap' ? sent+5 : sent+step;
+      if (injected!=='stale' && injected!=='gap') states.set(channel,value);
+      const decision=sequenceRule(last, value);
+      seen.set(channel, decision.checkpoint);
+      const alert = decision.reason!=='ok';
+      rows.push({t:q.serverAt,dev:q.dev,id:q.id,channel,last,value,...decision,alert,
+        injected,held:enforce && alert});
+    }
+    return rows;
+  }
+
+  // Strict teaching example with two adjacent, monotone CPU-package intervals.
+  function energy(points) {
+    const missing={J:null,W:null,idleW:null,netJ:null};
+    if (!Array.isArray(points) || points.length!==3) return missing;
+    for (const v of points) if (!v || !Number.isFinite(v.s) || v.s<0 ||
+      !Number.isSafeInteger(v.uJ) || v.uJ<0 || !v.pkg || v.pkg!==points[0].pkg) return missing;
+    const [a,b,c]=points;
+    if (!(a.s<b.s && b.s<c.s && a.uJ<b.uJ && b.uJ<c.uJ)) return missing;
+    const idleW=(b.uJ-a.uJ)/1e6/(b.s-a.s), J=(c.uJ-b.uJ)/1e6, W=J/(c.s-b.s);
+    return {J,W,idleW,netJ:J-idleW*(c.s-b.s)};
+  }
+
+  const Lab = Object.freeze({sequenceRule,monitor,energy,config, methods, scenarios, meta, run, compare, sensitivity, code, at});
   if (typeof module === 'object' && module.exports) module.exports = Lab;
   else root.Lab = Lab;
 })(globalThis);

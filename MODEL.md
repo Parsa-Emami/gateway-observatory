@@ -1,6 +1,6 @@
 # مدل آموزشی دروازه
 
-هر رویداد با استفاده از بذر و الگوی بار، در حافظهٔ مرورگر ساخته می‌شود. سه دور اجرا در هر الگو داریم. در هر دور هر حسگر یک‌ بار درخواست می‌فرستد. برای مقایسهٔ نُه روش، زمان درخواست‌ها، تأخیرها و حجم کار برای همه یکسان است. دو خدمت تصویری مقصدهای منطقی هستند. محاسبات، زمان واقعی شبکه یا اجرای واقعی TLS را اندازه نمی‌گیرند.
+هر رویداد با استفاده از بذر و الگوی بار، در حافظهٔ مرورگر ساخته می‌شود. سه دور اجرا در هر الگو داریم. در هر دور هر حسگر یک‌ بار درخواست می‌فرستد. برای مقایسهٔ ده روش، زمان درخواست‌ها، تأخیرها و حجم کار برای همه یکسان است. دو خدمت تصویری مقصدهای منطقی هستند. محاسبات، زمان واقعی شبکه یا اجرای واقعی TLS را اندازه نمی‌گیرند.
 
 نرخ موفقیت در پایان اجرا برابر است با تعداد پاسخ‌های معتبرِ فرضی در مهلت ۹۵ میلی‌ثانیه تقسیم بر همهٔ درخواست‌ها، از جمله موارد رد یا منقضی. هنگام پخش، صورت و مخرج فقط تا همان لحظه محاسبه می‌شوند و درخواست‌های منتظر هم در مخرج هستند. صدک ۹۵ فقط زمان پاسخ‌های دریافت‌شده را خلاصه می‌کند. بالا بودن نرخ موفقیت همراه با صدک نسبتاً بالا می‌تواند حاصل پاسخ‌گویی به حسگرهای کند باشد.
 
@@ -16,9 +16,10 @@
 | B11 | همان محدودیت صف با شرط مشاهدهٔ آمادگی برای استفاده از جایگاه |
 | B13 | اولویت محدود برای اولین مشاهدهٔ دیرهنگام با اجبار به رعایت نوبت پس از هر سبقت |
 | Shadow | محاسبهٔ شاخص فشار و انتخاب با سن آمادگی تحت قید زمانی |
+| Guard | بازسازی فهرست آماده‌ها پس از هر پذیرش و حفظ سر صف آمادهٔ مسن‌تر با سقف ۳۲ میلی‌ثانیه |
 | Active | به‌کارگیری شاخص تأخیر با همان قیدهای نوبت و انتظار |
 
-در دو روش تازه، عمر نخستین دادهٔ آماده از زمان عرضه، تعداد بایت حاضر، تعداد منتظران و شمار جایگاه‌های اشغال‌شده فقط در نخستین مشاهده ثبت می‌شوند. این مدل آموزشی عمداً از اعداد نمایشی استفاده می‌کند. برای مشاهدهٔ دارای دست‌کم یک بایت، سن ۲۴ میلی‌ثانیه یا بیشتر دو امتیاز می‌گیرد. سن ۱۴ تا ۲۳ یک امتیاز می‌گیرد. وجود هفت متقاضی در صف یا هفت جایگاه اشغال‌شده یک امتیاز دیگر دارد. در روش فعال، دو امتیاز برای نامزد شدن کافی است. در حالت سایه فقط سن دست‌کم ۲۴ ملاک نامزدی است.
+در دو روش فعال و سایه، عمر نخستین دادهٔ آماده از زمان عرضه، تعداد بایت حاضر، تعداد منتظران و شمار جایگاه‌های اشغال‌شده فقط در نخستین مشاهده ثبت می‌شوند. این مدل آموزشی عمداً از اعداد نمایشی استفاده می‌کند. برای مشاهدهٔ دارای دست‌کم یک بایت، سن ۲۴ میلی‌ثانیه یا بیشتر دو امتیاز می‌گیرد. سن ۱۴ تا ۲۳ یک امتیاز می‌گیرد. وجود هفت متقاضی در صف یا هفت جایگاه اشغال‌شده یک امتیاز دیگر دارد. در روش فعال، دو امتیاز برای نامزد شدن کافی است. در حالت سایه فقط سن دست‌کم ۲۴ ملاک نامزدی است.
 
 در هر دو حالت، پس از سبقت یا برای سر صف آماده با سن دست‌کم ۴۳ میلی‌ثانیه، ترتیب عادی حفظ می‌شود. نامزد نمی‌تواند بیش از ۹ میلی‌ثانیه دیرتر از سر صف آماده عرضه شده باشد. این مقایسه، خطر تأخیر را به‌صورت آموزشی نمایش می‌دهد. شناسایی نفوذ، خواندن محتوای پیام و استخراج واقعی ویژگی‌ها در این مدل انجام نمی‌شود.
 
@@ -79,6 +80,19 @@ Rates use all released requests through the snapshot, including unresolved ones.
 
 ### Tests
 
-Run `node tests.cjs`. The test matrix uses 1, 100 and 200 sensors, eight scenarios, three seeds and nine policies. Checks cover browser and Node parity, matched inputs, invalid options, stale telemetry, admission order, timer bounds, worker capacity, queue limits, event conservation, the 95 ms boundary, percentile denominators, seek consistency and paired seed summaries. Independent replay reconstructs the B13 candidate list on every actual take. Boundary probes decouple first observation from dummy labels. Four original deliberate alterations must fail verification, including an incorrect reset on expiry.
+Run `node tests.cjs`. The test matrix uses 1, 100 and 200 sensors, eight scenarios, three seeds and ten policies. Checks cover browser and Node parity, matched inputs, invalid options, stale telemetry, admission order, timer bounds, worker capacity, queue limits, event conservation, the 95 ms boundary, percentile denominators, seek consistency and paired seed summaries. Independent replay reconstructs the B13 candidate list on every actual take. Boundary probes decouple first observation from dummy labels. Four original deliberate alterations must fail verification, including an incorrect reset on expiry.
 
 Additional tests reconstruct each synthetic feature observation and both constrained choices, check pressure, byte and timing boundaries and reject three altered feature records.
+
+
+### Guard and its matched contrast
+
+The Guard selector rebuilds the ready set on each grant with the normal ten slots and 48 waiting positions. After a jump, when the first ready request has age at least 32 ms, or when that first request already has observed readiness age of at least 24 ms, select the first ready request. Otherwise allow the earliest ready candidate whose first readiness was observed at age 24 ms or later, with release gap at most 12 ms. The age rules imply an actual eligible release gap strictly below 8 ms. The 12 ms bound is retained to explain the rule and cannot independently prevent a jump here. The engine has no inert head requests. Calendar time is discrete and does not advance on a zero-cost readiness refresh. The generator does not emulate OS polling latency. The synthetic slow group has a disjoint delay range. The Guard scheduling rule uses observed timing, never the hidden label, and does not read the auxiliary pressure flag.
+
+For Guard only, the alternate candidate stored on the same queue is the Guard choice and the reference is B13. The slow-load panel compares separate complete runs. It uses each scenario with the current seed and population. An optional sensitivity display counts median slow-rate differences and signs over 24 consecutive seeds. The demo does not import empirical estimates.
+
+### Independent application monitoring and energy arithmetic
+
+Only synthetic service arrivals are passed to a seeded two-channel message generator. Each channel starts at checkpoint zero. Accept an increment of one to four, inclusive. On any other increment, preserve the checkpoint and either log the message or isolate it in this display. A hidden content fault still advances the valid sequence and is missed. The eligibility rule cannot see the fault marker. Counts in the panel run through the selected message. Automatic presentation advances one message every 470 ms, independent of model time. Local message examples are generated after queue replay and cannot change the simulated queue results. The downloaded JSON includes this educational stream separately.
+
+No energy measurements are available in the browser. The independent calculator uses three constructed CPU-package samples at 0, 2 and 5 seconds. The first window is idle and the second is active. It requires finite increasing timestamps and strictly increasing microjoule counter samples on the same package. Missing, reset or invalid examples return null. Example counter readings of 2, 16 and 61 joules give 7 W idle, 15 W active and 24 J above baseline. No conversion from CPU time is performed. Values do not represent wall power, live telemetry, process attribution or performance evidence.

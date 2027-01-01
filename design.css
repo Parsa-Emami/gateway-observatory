@@ -317,3 +317,80 @@ nav a.reviewLink:hover{background:#123338}
  .choices{grid-template-columns:1.35fr 1fr 1fr 31px}
  .badge{max-width:107px;white-space:normal}
 }
+
+/* R16 · guarded admission, protocol and energy examples */
+nav button,nav a.reviewLink{padding-inline:10px;white-space:nowrap}
+.slow16,#monitor article{position:relative;isolation:isolate;padding:24px clamp(14px,2.3vw,36px);background:radial-gradient(ellipse at 7% 0%,#1733476b,transparent 64%),#0c1625;border-radius:16px;border:1px solid var(--edge)}
+.slow16{margin:20px 0 30px}
+.slow16 h3{margin:0}
+.slow16>.between b{font:12px var(--mono);color:var(--aqua);letter-spacing:1px}
+.slowKey,.slowKey span,.actions16,.modes16,.reel16,.period16{display:flex;align-items:center;gap:10px}
+.slowKey{gap:20px;font-size:12px;padding:7px 0 16px}
+.slowKey span:before{content:"";width:17px;height:6px;background:var(--aqua);border-radius:3px}
+.slowKey span+span:before{background:#99acff}
+.row16{padding:10px 12px;display:grid;width:100%;grid-template-columns:minmax(95px,1.25fr) minmax(110px,4fr) 1fr 1fr;gap:12px;text-align:right;border-bottom:1px solid #223045;color:#c9d8ea}
+.row16[aria-pressed=true]{border-color:#365767;background:#142c38}
+.row16:hover:not(.head16){background:#17283a}
+.row16 .win{color:var(--aqua)}.row16 .loss{color:var(--red)}
+.row16 strong,.head16 span:nth-child(n+2){text-align:center}
+.row16 strong{font:15px var(--mono)}
+.head16{font-size:12px;color:var(--soft)}
+.bin16{display:grid;gap:3px}
+.bin16>span{display:grid;align-items:center;grid-template-columns:1fr 58px;gap:6px;text-align:left;color:#99acff}
+.bin16>span:first-child{color:var(--aqua)}
+.bin16 i{display:block;height:6px;background:#203045;border-radius:4px}
+.bin16 em{display:block;height:100%;background:currentColor;border-radius:inherit}
+.bin16 b{font:12px var(--mono)}
+#monitor{display:grid;grid-template-columns:minmax(0,1.32fr) minmax(0,1fr);gap:14px}
+#monitor p{font-size:13px;color:#b6c9db;line-height:2;margin:15px 0 18px}
+#monitor h2{font-size:16px;line-height:1.85}
+#monitor .between,.actions16,.modes16,.slow16>.between{flex-wrap:wrap;gap:8px}
+#monitor .caption,#monitor summary{color:var(--aqua)}
+#monitor .volt .caption{color:var(--amber)}
+#monitor summary{cursor:pointer}
+.tag16{font-size:11px;color:var(--soft)}
+.actions16 button,.modes16 button,.reel16 button{font-size:13px;background:#112338;color:#c7dfff;border:1px solid #2c4861;border-radius:8px;padding:8px 12px}
+.actions16 button:hover,.modes16 button:hover,.reel16 button:hover,.modes16 [aria-pressed=true]{color:var(--aqua);background:#12313b;border-color:#398778}
+.actions16 button:disabled,.reel16 button:disabled{opacity:.38}
+#flow16,.counter16,#stream16,.watts16{display:grid;margin:18px 0 10px;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+#flow16>div,.counter16>div,#stream16>div,.watts16>div{padding:15px 8px;text-align:center;background:#091421;border:1px solid var(--edge);font-size:12px;color:#aabfd6;border-radius:11px}
+#flow16 small{font-size:12px}
+#flow16 b,#stream16 b,.counter16 b,.watts16 b{font:600 clamp(16px,1.5vw,23px) var(--mono);display:block;line-height:1.55;margin-top:5px;color:var(--ink)}
+#flow16 div.pass b{color:var(--aqua)}
+#flow16 div.alarm{background:#361e29b3;border-color:#81464b}
+#flow16 div.alarm b{color:#ff988c}
+#flow16 bdi{font:12px var(--mono)}
+.reel16{direction:ltr;gap:9px;padding-block:8px}
+.reel16 input{flex:1;accent-color:var(--aqua);cursor:pointer}
+.reel16 button{width:35px;height:35px;font:bold 20px var(--mono)}
+.reel16 output{font:12px var(--mono);color:#c7d9ee}
+.actions16{margin-top:15px}
+#stream16>div,.watts16>div{background:#112136;text-align:right;padding:12px 16px}
+#stream16 b{font-family:var(--fa);color:var(--aqua)}
+.volt label{font-size:12px;color:var(--soft)}
+.volt select{width:100%;margin:6px 0}
+.period16{font-size:11px;direction:ltr}
+.period16 span{border-top:3px solid #9faeff;padding-top:6px;text-align:center;flex:2;direction:rtl;color:#bbcdff}
+.period16 span+span{border-color:#ffc578;flex:3;color:#ffd28f}
+.counter16{direction:ltr}
+.counter16 b,.watts16 b{font-size:17px}
+.watts16{grid-template-columns:1fr 1fr}
+@media(min-width:921px) and (max-width:1160px){nav button,nav a.reviewLink{padding-inline:5px;font-size:12px}nav i,nav a.reviewLink i{display:none}}
+@media(max-width:960px){#monitor{grid-template-columns:1fr}}
+@media(max-width:720px){
+ nav button,nav a.reviewLink{padding-inline:3px}
+ .row16{padding:8px 4px;grid-template-columns:1fr 1.5fr 0.82fr 0.82fr;gap:4px;font-size:10px}
+ .row16 strong{font-size:12px}
+ .bin16>span{grid-template-columns:1fr 36px;gap:3px}
+ .bin16 b{font-size:10px}
+ .slowKey{gap:12px;font-size:10px}
+ .slowKey span{gap:4px}
+ .slow16{margin:15px -5px;padding:14px 9px}
+ .actions16 button,.modes16 button{font-size:11px;padding:7px 9px}
+ #stream16>div,#flow16>div,.counter16>div{padding:9px 2px;font-size:10px}
+ #flow16 small,#flow16 bdi{font-size:10px}
+ #flow16 b,.counter16 b{font-size:14px}
+ #flow16,#stream16,.counter16{gap:5px}
+}
+@media(max-width:570px){nav i,nav a.reviewLink i{display:none}nav button,nav a.reviewLink{font-size:10px;padding-inline:1px}nav{gap:3px}}
+@media(max-width:410px){nav{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}nav button,nav a.reviewLink{font-size:11px;min-height:30px;padding-block:3px}.slowKey span:before{width:9px}.head16{font-size:9px}}

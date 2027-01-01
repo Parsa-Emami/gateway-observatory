@@ -3,6 +3,7 @@
 'use strict';
 const $=q=>document.querySelector(q),all=q=>[...document.querySelectorAll(q)];
 const icons={
+ shield:'M12 2l9 4v5q0 7-9 11-9-4-9-11V6zM8 12l3 3 5-6',
  folder:'M3 5h7l2 3h9v12H3zM3 11h18', layers:'M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5',
  link:'M9 15l6-6M14 14l-4 4a5 5 0 0 1-7-7l4-4M10 10l4-4a5 5 0 0 1 7 7l-4 4',
  wave:'M2 12h5l3-9 4 18 3-9h5',bolt:'M14 2 4 14h8l-2 8 10-12h-8Z',seek:'M20 6v12M4 6l7 6-7 6M11 6l7 6-7 6',
@@ -21,6 +22,7 @@ const name=id=>'S-'+String(id).padStart(3,'0');
 const labels={offer:'عرضه',queue:'انتظار',ready:'آماده',admit:'پذیرش',server:'خدمت',ok:'پاسخ به‌موقع',late:'پاسخ دیر',drop:'رد ظرفیت',expired:'انقضا',uplink:'در راه دروازه',tls:'برقراری ارتباط',return:'در راه بازگشت'};
 const colors={ok:'#56ffda',offer:'#c5aaff',ready:'#a7cdff',queue:'#ffcb78',admit:'#88aeff',server:'#a7b4ff',late:'#ffc277',drop:'#ff8379',expired:'#ff8379'};
 const descriptions={
+ Guard:'پس از هر پذیرش، اعضای آماده را دوباره بررسی می‌کند. اگر عضو آمادهٔ نخست هنوز ۳۲ میلی‌ثانیه سن نداشته باشد، به اولین عضو دیرآماده با فاصلهٔ عرضهٔ حداکثر ۱۲ میلی‌ثانیه اجازهٔ سبقت می‌دهد. عبور پیاپی یا جابه‌جایی عضو دارای اولویت ممنوع است.',
  Shadow:'مشاهدهٔ نخستین داده در سوکت مصنوعی و انتخاب بر پایهٔ سن آمادگی. زیر نظر گرفتن فشار صف در این حالت نوبت را تغییر نمی‌دهد.',
  Active:'در نخستین مشاهدهٔ داده، یک امتیاز آموزشی خطر تأخیر را از سن آمادگی و فشار هم‌زمان محاسبه می‌کنیم. مثبت بودن حجم داده و رسیدن امتیاز به دو، شرط نامزدی است. صف از جابه‌جایی پیاپی، عبور از سرِ صف با سن حداقل ۴۳ میلی‌ثانیه و فاصلهٔ عرضهٔ بیش از ۹ میلی‌ثانیه جلوگیری می‌کند.',
  B0:'۱۰ جایگاه با زمان‌سنج ثابت ۱۰۰ میلی‌ثانیه‌ای.',
@@ -284,7 +286,7 @@ function renderRun(replay=false){
  const pivot=changeTimes[0]?.admit;
  seek(replay?0:(pivot ?? Math.min(224,result.duration*.14)));
  setPlay(page==='network'&&(replay||!matchMedia('(prefers-reduced-motion: reduce)').matches));
- updateComparison();showCode();
+ updateComparison();showCode();if(page==="monitor")showMonitor();
 }
 function plot(){
  const f=elapsed/result.duration,ex=300*f,ey=50-active.summary.rate*.46;
@@ -319,8 +321,8 @@ function nodePanel(){
  if(selected==='gate'){
   const s=active.summary;
   content+=row('سیاست',opts.method)+row('در حال خدمت',s.busy)+row('صف',s.queued)+row('انقضای صف',s.waitingExpired)+row('انقضای اتصال',s.handshakeExpired);
-  if(['B13','Shadow','Active'].includes(opts.method))content+=row('عبور با اولویت',s.bypasses);
-  if(choices.length)content+=row('رکورد مشاهده',s.samples)+row('نامزد تأخیر',s.flagged)+row('تغییر نسبت به سایه',s.changed);
+  if(['B13','Shadow','Active','Guard'].includes(opts.method))content+=row('عبور با اولویت',s.bypasses);
+  if(choices.length)content+=row('رکورد مشاهده',s.samples)+row('نامزد تأخیر',s.flagged)+row(opts.method==='Guard'?'تغییر نسبت به B13':'تغییر نسبت به سایه',s.changed);
   const round=result.requests.findLast(q=>q.start<=elapsed)?.round||1;
   const d=result.decisions[round-1],probe=d.probe;
   content+=row('دور / انتخاب',round+' / '+d.mode)+row('سن پایش',probe.valid?time(probe.age):'—');
@@ -439,7 +441,7 @@ $('#scrub').oninput=e=>{setPlay(false);seek(+e.target.value)};
 $('#speed').onchange=e=>rate=+e.target.value;
 $('#again').onclick=()=>{go('network');renderRun(true)};
 $('#export').onclick=()=>{
- const data=JSON.stringify({label:'SYNTHETIC — educational model only',version:'R15',config:Lab.config,comparison,run:result},null,2);
+ const data=JSON.stringify({label:'SYNTHETIC — educational model only',version:'R16',illustrativeLayer:{mode:'separate synthetic message stream, independent of service',enforce,rows:Lab.monitor(result,enforce),energyCase:$('#condition16').value,example:sampleEnergy()},config:Lab.config,comparison,run:result},null,2);
  const link=document.createElement('a');link.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));
  link.download='synthetic-'+opts.method+'-'+opts.scenario+'-'+opts.n+'-'+opts.seed+'.json';
  link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1500);
@@ -464,14 +466,15 @@ $('#sensitivityPriority').onclick=()=>{
 let resume=false;
 function go(target){
  if(target===page)return;
+ if(page==='monitor')stopMessages();
  if(page==='network'){resume=playing;setPlay(false)}
- page=target;if(page==='compare')matrix();
+ page=target;if(page==='compare')matrix();if(page==='monitor')showMonitor();
  all('[data-page]').forEach(el=>el.dataset.page===page?el.setAttribute('aria-current','page'):el.removeAttribute('aria-current'));
  all('.view').forEach(el=>el.hidden=el.id!==page);
  if(page==='network'){resize();setPlay(resume&&elapsed<result.duration)}
 }
 all('[data-page]').forEach(el=>el.onclick=()=>go(el.dataset.page));
-$('#policy').innerHTML=Lab.methods.map(v=>'<option>'+v+'</option>').join('');$('#policy').value='Active';
+$('#policy').innerHTML=Lab.methods.map(v=>'<option>'+v+'</option>').join('');$('#policy').value='Guard';
 all('.choices select, #seed').forEach(el=>el.onchange=()=>renderRun());
 function focusChoice(){
  const latest=choices.findLast(q=>q.admit<=elapsed);
@@ -480,9 +483,15 @@ function focusChoice(){
 }
 function livePanel(){
  const q=focusChoice(),s=active.summary;
+ const guard=opts.method==="Guard";
+ $('.trace>p').textContent=guard?'این تصمیم فقط بر پایهٔ آمادگی و زمان صف گرفته می‌شود. طبقهٔ واقعی حسگر در تصمیم ورودی ندارد.':'این شاخص آموزشی خطر تأخیر را تقریب می‌زند. مقدار بایت ساختگی است. تشخیص حمله یا خواندن بستهٔ حقیقی در مرورگر انجام نمی‌شود.';
+ $(".tracecols article:nth-child(2) span").textContent=guard?"۲ / شرط حفاظت":"۲ / امتیاز تأخیر";
  const row=(k,v)=>'<div><span>'+k+'</span><b dir="ltr">'+v+'</b></div>';
  $('#nextChoice span').textContent=changeTimes.length?'تغییر نوبت بعدی':'پذیرش بعدی';
  const o=q?.readout,mode=opts.method;
+ if(mode==='Guard'){
+   guardView(q);return
+ }
  $('#probeTitle').innerHTML=q?'<bdi>'+name(q.dev)+' · '+q.admit+' ms</bdi> &nbsp; '+(q.socket.changed?'تغییر نوبت':q.socket.possible?'اختلاف با حالت فعال':'پذیرش'):(choices.length?'در انتظار نخستین پذیرش':'نمایش وضعیت دروازه');
  $('#probeStats').innerHTML=choices.length?
   row('سن آمادگی',o?o.observedAge+' ms':'—')+row('بایت آماده',o?o.available+' B':'—')+row('صف در مشاهده',o?o.depth+' / 48':'—')+row('اشغال در مشاهده',o?o.occupied+' / 10':'—')+row('امتیاز تأخیر',o?o.rank+' / 3':'—'):
@@ -513,6 +522,7 @@ $('#explain').onclick=()=>{
 $('#hideTrace').onclick=()=>$('.trace').hidden=true;
 function matrix(){
  if(!matrixPending)return;
+ loadView();
  const formatted=d=>(d>0?'+':'')+d.toFixed(2);
  $('#strip').innerHTML=[...$('#scenario').options].map(o=>{
   const results=['Active','Shadow'].map(method=>Lab.run({...opts,scenario:o.value,method}).summary);
@@ -531,13 +541,120 @@ $('#paired').onclick=()=>{
  $('#pairRange').innerHTML='میانهٔ اختلاف کل در ۲۴ بذر <bdi>'+t.median.toFixed(2)+'</bdi> واحد درصد است. '+fa(t.positive)+' افزایش، '+fa(t.negative)+' کاهش و '+fa(t.tie)+' تساوی ثبت شد.';
  $('#pairRange').hidden=false;$('#paired').disabled=true;
 };
+// Per-admission diagnostic. No input depends on the hidden group or a terminal status.
+function guardView(q) {
+ const box=(k,v)=>'<div><span>'+k+'</span><b dir="ltr">'+v+'</b></div>';
+ const a=q?.audit, c=q?.socket;
+ $('#probeTitle').innerHTML=q?'<bdi>'+name(q.dev)+' · '+q.admit+' ms</bdi> &nbsp; '+(q.bypassed?'سبقت مجاز':c.changed?'حفظ نوبت در برابر B13':'انتخاب سر صف'):'در انتظار پذیرش';
+ $('#probeStats').innerHTML=box('صف',a?a.waiting+' / 48':'—')+box('اعضای آماده',a?a.ready:'—')+
+ box('سن سر صف',a?a.headAge+' ms':'—')+box('فاصلهٔ عرضه',a?.gap==null?'—':a.gap+' ms')+
+ box('سبقت پیشین',q?(c.lastBonus?'YES':'NO'):'—');
+ $('#explain').textContent='بازرسی صف';
+ $('#nextChoice span').textContent=changeTimes.length?'اختلاف بعدی با B13':'پذیرش بعدی';
+ if(!q){$('.trace').hidden=true;return}
+ if($('.trace').hidden)return;
+ const names=id=>'<bdi>'+name(result.requests[id-1].dev)+'</bdi>';
+ const why={prior:'پس از یک سبقت، نوبت عادی رعایت می‌شود.',old:'سن سر صف به حد حفاظت ۳۲ میلی‌ثانیه رسیده است.',priority:'خود سر صف دیرآماده بود.',none:'هیچ عضو دیرآماده‌ای در صف وجود نداشت.',gap:'فاصلهٔ عرضه بیش از ۱۲ میلی‌ثانیه بود.',pass:'سن سر صف کمتر از ۳۲ و فاصلهٔ عرضه حداکثر ۱۲ میلی‌ثانیه بود. درخواست دیرآماده اجازهٔ سبقت گرفت.'};
+ $('#traceRead').innerHTML=names(c.head)+' در ابتدای صف آماده با سن '+fa(a.headAge)+' میلی‌ثانیه قرار داشت. '+(a.firstLate?'نخستین عضو دیرآماده '+names(a.firstLate)+' بود.':'');
+ $('#traceRank').textContent=why[a.reason];
+ $('#traceChoice').innerHTML='روی همین صف، <bdi>B13</bdi> حسگر '+names(c.reference)+' را برمی‌گزید. انتخاب <bdi>Guard</bdi> حسگر '+names(q.id)+' بود. پس از پذیرش، اعضای آماده دوباره بررسی می‌شوند.';
+}
+function loadView(){
+ $('#sweep16').disabled=false;$('#swept16').hidden=true;
+ const diff=v=>(v>0?'+':'')+v.toFixed(2);
+ $('#loads16').innerHTML='<div class="row16 head16"><span>الگوی ورود</span><span>نرخ گروه کند</span><span>تغییر کند</span><span>تغییر کل</span></div>'+[...$('#scenario').options].map(o=>{
+  const [g,b]=['Guard','B13'].map(method=>Lab.run({...opts,scenario:o.value,method}).summary);
+  const bar=d=>'<span><i><em style="width:'+d.slowRate+'%"></em></i><b>'+(d.slowTotal?pct(d.slowRate):'—')+'</b></span>';
+  const label=n=>'<strong class="'+(n>0?'win':n<0?'loss':'')+'" dir="ltr">'+(n===null?'—':diff(n))+'</strong>';
+  return '<button class="row16" data-wave="'+o.value+'" aria-pressed="'+(opts.scenario===o.value)+'"><span>'+o.textContent+'</span><span class="bin16" dir="ltr">'+bar(g)+bar(b)+'</span>'+label(g.slowTotal?g.slowRate-b.slowRate:null)+label(g.rate-b.rate)+'</button>';
+ }).join('');
+}
+$('#loads16').onclick=e=>{
+ const b=e.target.closest('[data-wave]');if(!b)return;
+ $('#scenario').value=b.dataset.wave;$('#policy').value='Guard';go('network');renderRun();
+ $('#network').scrollIntoView({block:'nearest'});
+};
+$('#sweep16').onclick=()=>{
+ const d=Lab.sensitivity(opts,24,'Guard','B13').slow;
+ $('#swept16').textContent=d.count?'برای گروه کند در '+fa(d.count)+' بذر قابل مقایسه، '+fa(d.positive)+' افزایش، '+fa(d.negative)+' کاهش و '+fa(d.tie)+' تساوی ثبت شد. میانهٔ اختلاف '+fa(+d.median.toFixed(2))+' واحد درصد بود.':'نمونهٔ کند برای مقایسه در دسترس نبود.';
+ $('#swept16').hidden=false;$('#sweep16').disabled=true;
+};
+let enforce=true, messages=[], pointer=0;
+let ticker16;
+function stopMessages(){clearInterval(ticker16);ticker16=null;$('#play16').textContent='پخش پیام‌ها'}
+$('#play16').onclick=()=>{
+ if(ticker16){stopMessages();return}
+ if(pointer===messages.length-1)pointer=0;
+ $('#play16').textContent='مکث پیام‌ها';drawMonitor();
+ ticker16=setInterval(()=>{
+   if(page!=='monitor'||pointer>=messages.length-1||document.hidden){stopMessages();return}
+   pointer++;drawMonitor();
+ },470);
+};
+$('#monitor').addEventListener('click',e=>{if(e.target.closest('button') && e.target.id!=='play16')stopMessages()},true);
+function showMonitor(keep=false){
+ stopMessages();
+ messages=Lab.monitor(result,enforce);
+ if(!keep)pointer=Math.max(0,messages.findLastIndex(m=>m.t<=elapsed));
+ $('#at16').max=messages.length;
+ $('#block').setAttribute('aria-pressed',String(enforce));$('#listen').setAttribute('aria-pressed',String(!enforce));
+ drawMonitor();showEnergy();
+}
+function drawMonitor(){
+ const m=messages[pointer];if(!m)return;
+ $('#at16').value=pointer+1;
+ $('#step16').textContent=(pointer+1)+' / '+messages.length;
+ $('#prev16').disabled=pointer===0;$('#more16').disabled=pointer===messages.length-1;
+ const why={stale:'تکرار یا عقب‌گرد',gap:'پرش خارج از بازه',ok:'در بازهٔ مجاز'};
+ const card=(title,main,hint,colour)=>'<div class="'+colour+'"><small>'+title+'</small><b dir="ltr">'+main+'</b><span>'+hint+'</span></div>';
+ $('#flow16').innerHTML=card('دریافت پیام',name(m.dev),'<bdi>'+m.t+' ms · CH '+m.channel+'</bdi>','')+
+ card('شمارهٔ معتبر ← ورودی',m.last+' → '+m.value,why[m.reason],m.alert?'alarm':'')+
+ card('اقدام',m.held?'HOLD':m.alert?'LOG':'PASS',m.held?'قرنطینه شد':m.alert?'ثبت هشدار':'عبور پیام',m.alert?'alarm':'pass');
+ const stats=messages.slice(0,pointer+1);
+ const line=(txt,v)=>'<div>'+txt+'<b>'+fa(v)+'</b></div>';
+ $('#stream16').innerHTML=line('هشدار تا اینجا',stats.filter(v=>v.alert).length)+line('قرنطینه',stats.filter(v=>v.held).length)+line('خطای کشف‌نشده',stats.filter(v=>v.injected==='hidden').length);
+ const desc=m.injected==='hidden'?'در این مثال، حسگر با شمارهٔ معتبر محتوای معیوب فرستاده است. پایش توالی این خطا را نمی‌بیند.':m.alert?'نشانگر کانال پس از هشدار بدون تغییر روی '+fa(m.checkpoint)+' ماند.':'آخرین شمارهٔ معتبر کانال به '+fa(m.checkpoint)+' رسید.';
+ $('#note16').textContent=desc+' این پیام‌ها مصنوعی‌اند و روی نتایج صف اثر ندارند.';
+ for (const [id,check] of [['alert16',z=>z.alert],['miss16',z=>z.injected==='hidden']]){
+  const el=$('#'+id);el.disabled=!messages.some(check);
+  el.onclick=()=>{let next=messages.findIndex((z,i)=>i>pointer&&check(z));pointer=next>=0?next:messages.findIndex(check);drawMonitor()};
+ }
+}
+$('#block').onclick=()=>{enforce=true;showMonitor(true)};
+$('#listen').onclick=()=>{enforce=false;showMonitor(true)};
+$('#at16').oninput=e=>{stopMessages();pointer=+e.target.value-1;drawMonitor()};
+$('#prev16').onclick=()=>{pointer=Math.max(0,pointer-1);drawMonitor()};
+$('#more16').onclick=()=>{pointer=Math.min(messages.length-1,pointer+1);drawMonitor()};
+$('#go16').onclick=()=>{
+ const m=messages[pointer];go('network');setPlay(false);seek(m.t);select(String(m.dev));$('#projection').scrollIntoView({block:'nearest'});
+};
+function sampleEnergy(){
+ const choice=$('#condition16').value;
+ const records=[{pkg:1,s:0,uJ:2000000},{pkg:1,s:2,uJ:16000000},{pkg:1,s:5,uJ:61000000}];
+ if(choice==='off')records.length=0;
+ if(choice==='reset')records[2].uJ=1200000;
+ if(choice==='gap')records[1]=null;
+ return {records,values:Lab.energy(records)};
+}
+function showEnergy(){
+ const {records,values:r}=sampleEnergy();
+ const unit=(v,u)=>v===null?'—':v.toFixed(1)+' '+u;
+ const data=(k,v)=>'<div>'+k+'<b dir="ltr">'+v+'</b></div>';
+ const samples=['شروع بی‌کاری','شروع کار','پایان کار'].map((k,i)=>data(k,records[i]?(records[i].uJ/1e6).toFixed(1)+' J':'—')).join('');
+ $('#gauge16').innerHTML='<div class="counter16">'+samples+'</div><div class="period16"><span>بی‌کاری • ۲ ثانیه</span><span>کار • ۳ ثانیه</span></div><div class="watts16">'+data('توان پایه',unit(r.idleW,'W'))+data('توان هنگام کار',unit(r.W,'W'))+data('انرژی هنگام کار',unit(r.J,'J'))+data('پس از کسر پایه',unit(r.netJ,'J'))+'</div>';
+ $('#meaning16').textContent=({off:'بدون قرائت معتبر، توان و انرژی نامعلوم‌اند. بازه‌ها فقط برای توضیح روش ترسیم شده‌اند.',example:'اعداد این مثال از پیش تعیین شده‌اند و از ترافیک بالای صفحه یا زمان پردازنده محاسبه نشده‌اند.',reset:'کاهش مقدار شمارنده می‌تواند به علت بازنشانی یا سرریز باشد. پنجره را کنار می‌گذاریم.',gap:'مرز میان دو پنجره خوانده نشده است. انرژی و توان هر دو نامعلوم می‌مانند.'})[$('#condition16').value];
+}
+$('#condition16').onchange=showEnergy;
+
 const launch=new URLSearchParams(location.hash.slice(1));
 for(const [key,field] of [['policy','method'],['count','n'],['scenario','scenario']]){
  const e=$('#'+key);if([...e.options].some(o=>o.value===launch.get(field)))e.value=launch.get(field);
 }
 if(/^\d{1,6}$/.test(launch.get('seed')))$('#seed').value=launch.get('seed');
 $('#share').onclick=async()=>{
- const address=new URL(location.href);address.hash=new URLSearchParams({...opts,at:Math.floor(elapsed),page});
+ const address=new URL(location.href);
+ const extra=page==='monitor'?{frame:pointer,mode:enforce?'hold':'audit',power:$('#condition16').value}:{};
+ address.hash=new URLSearchParams({...opts,at:Math.floor(elapsed),page,...extra});
  const display=$('#copied');
  clearTimeout(copiedTimer);
  try{
@@ -548,7 +665,14 @@ $('#share').onclick=async()=>{
 };
 resize();renderRun();
 if(/^\d+$/.test(launch.get('at'))){setPlay(false);seek(Number(launch.get('at')))}
-if(['compare','source','guide'].includes(launch.get('page')))go(launch.get('page'));
+if(['compare','source','guide','monitor'].includes(launch.get('page')))go(launch.get('page'));
+if(page==='monitor'){
+ const frame=launch.get('frame'),kind=launch.get('power');
+ enforce=launch.get('mode')!=='audit';
+ if(/^[0-9]{1,4}$/.test(frame))pointer=limit(Number(frame),0,messages.length-1);
+ if([...$('#condition16').options].some(x=>x.value===kind))$('#condition16').value=kind;
+ showMonitor(true);
+}
 requestAnimationFrame(tick);
 
 })();

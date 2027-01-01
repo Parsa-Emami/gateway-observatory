@@ -3,6 +3,9 @@
 'use strict';
 const $=q=>document.querySelector(q),all=q=>[...document.querySelectorAll(q)];
 const icons={
+ folder:'M3 5h7l2 3h9v12H3zM3 11h18', layers:'M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5',
+ link:'M9 15l6-6M14 14l-4 4a5 5 0 0 1-7-7l4-4M10 10l4-4a5 5 0 0 1 7 7l-4 4',
+ wave:'M2 12h5l3-9 4 18 3-9h5',bolt:'M14 2 4 14h8l-2 8 10-12h-8Z',seek:'M20 6v12M4 6l7 6-7 6M11 6l7 6-7 6',
  orbit:'M9 5h6M9 19h6M5 9v6m14-6v6M8 8l8 8M2 5a3 3 0 1 1 6 0 3 3 0 1 1-6 0M16 5a3 3 0 1 1 6 0 3 3 0 1 1-6 0M2 19a3 3 0 1 1 6 0 3 3 0 1 1-6 0M16 19a3 3 0 1 1 6 0 3 3 0 1 1-6 0',
  chart:'M4 4v16h17M9 15V9m5 6V4m5 11v-4', code:'M8 6l-6 6 6 6m8-12 6 6-6 6m-3-14-2 16',
  book:'M12 6C8 3 5 3 2 4v15c3-1 6-1 10 2 4-3 7-3 10-2V4c-3-1-6-1-10 2v15',
@@ -18,6 +21,8 @@ const name=id=>'S-'+String(id).padStart(3,'0');
 const labels={offer:'عرضه',queue:'انتظار',ready:'آماده',admit:'پذیرش',server:'خدمت',ok:'پاسخ به‌موقع',late:'پاسخ دیر',drop:'رد ظرفیت',expired:'انقضا',uplink:'در راه دروازه',tls:'برقراری ارتباط',return:'در راه بازگشت'};
 const colors={ok:'#56ffda',offer:'#c5aaff',ready:'#a7cdff',queue:'#ffcb78',admit:'#88aeff',server:'#a7b4ff',late:'#ffc277',drop:'#ff8379',expired:'#ff8379'};
 const descriptions={
+ Shadow:'مشاهدهٔ نخستین داده در سوکت مصنوعی و انتخاب بر پایهٔ سن آمادگی. زیر نظر گرفتن فشار صف در این حالت نوبت را تغییر نمی‌دهد.',
+ Active:'در نخستین مشاهدهٔ داده، یک امتیاز آموزشی خطر تأخیر را از سن آمادگی و فشار هم‌زمان محاسبه می‌کنیم. مثبت بودن حجم داده و رسیدن امتیاز به دو، شرط نامزدی است. صف از جابه‌جایی پیاپی، عبور از سرِ صف با سن حداقل ۴۳ میلی‌ثانیه و فاصلهٔ عرضهٔ بیش از ۹ میلی‌ثانیه جلوگیری می‌کند.',
  B0:'۱۰ جایگاه با زمان‌سنج ثابت ۱۰۰ میلی‌ثانیه‌ای.',
  B3:'انتخاب برنامهٔ کم‌هزینه بر اساس پایش نمونه، بدون شرط اعتماد.',
  B1:'انتخاب از همان برنامه‌ها با امکان حذف زمان‌سنج کوتاه بر اساس شرط اعتماد. در این نسخه، برنامه‌ریز و شاخص‌های پایش آموزشی‌اند.',
@@ -31,6 +36,7 @@ const limit=(x,a,b)=>Math.max(a,Math.min(x,b));
 let opts,result,comparison,trend,active,elapsed=0,rate=40,playing=false,page='network';
 let width=0,height=0,yaw=0,pitch=.56,zoom=1,nodes=[],screen=[],selected='',hovered='',drag=null;
 let lastPaint=0,lastPanel=0,prev=0,dirty=true;
+let choices=[],changeTimes=[],matrixPending=false,overhead=false,copiedTimer;
 const projectBox=$('#projection');
 function resize(){
  const ratio=Math.min(devicePixelRatio||1,2);
@@ -69,9 +75,9 @@ function halo(p,r,c){
 function draw(){
  if(!width||!height||!active)return;
  const W=width,H=height,sy=Math.sin(yaw),cy=Math.cos(yaw),sp=Math.sin(pitch),cp=Math.cos(pitch);
- const base=Math.min(W*.471,H*.72)*zoom;
+ const base=Math.min(W*.465,H*(.716-.22*limit((pitch-.65)/.61,0,1)))*zoom;
  const scale=limit(base/380,.63,1.5),tiny=W<560;
- const focusY=H*.513+(tiny?10:0);
+ const focusY=H*.502+(tiny?9:0);
  const P=(x,z,y=0)=>{
   const X=x*cy-z*sy,Z=x*sy+z*cy,d=Z*cp+y*sp,s=base*4/(4-d);
   return {x:W*.502+X*s,y:focusY+(Z*sp-y*cp)*s,s,d};
@@ -83,9 +89,15 @@ function draw(){
  ctx.clearRect(0,0,W,H);ctx.direction='ltr';
  ctx.lineCap='round';ctx.lineJoin='round';
  const now=elapsed*.005;
+ // Light field referenced to the camera. Its geometry carries no measurements.
+ for(let k=1;k<97;k++){
+   const x=((k*1901)%417)/417, y=((k*4521)%347)/347;
+   if(y<.38)dot({x:x*W,y:y*H},k%7?.65:1,'#9bc4ea40');
+ }
+ const left=pos(nodes[Math.floor((opts.n-1)*.75)]);halo(left,.67*base,'#164fc62a');
  // A ground plane and three-dimensional projected geometry share one camera.
  for(let i=-16;i<=16;i++){
-  const k=i*.125,ink=i%4?'#4776af18':'#528fce28';
+  const k=i*.125,ink=i%4?'#5d8ec310':'#6399dd22';
   poly([P(-2,k,-.03),P(2,k,-.03)],ink);
   poly([P(k,-2,-.03),P(k,2,-.03)],ink);
  }
@@ -98,6 +110,11 @@ function draw(){
   if(elapsed-e.t<15&&['ok','late','drop','expired'].includes(e.type))marks.set(e.dev,colors[e.type]);
  }
  screen=nodes.map(n=>({...pos(n),n}));
+ // The rear arc marks the perimeter of the sensor field.
+ for(let k=0;k<52;k++){
+  const t=k/51*2.78-1.39,at=r=>P(.055-r*Math.cos(t),r*.87*Math.sin(t),-.008);
+  poly([at(1.047),at(k%5?1.061:1.083)],k%5?'#6394ca72':'#9acfffaa',null,k%5?.8:1.4);
+ }
  const rings=new Set(nodes.slice(0,-3).map(n=>n.r));
  for(const r of rings){
   poly(Array.from({length:60},(_,i)=>{
@@ -107,13 +124,25 @@ function draw(){
  for(const n of [a,b]){
   const p=pos(n),shade=ctx.createLinearGradient(origin.x,origin.y,p.x,p.y);
   shade.addColorStop(0,'#56fbe6a0');shade.addColorStop(1,'#8a94ffb0');
-  poly([origin,p],'#528eff19',null,11*scale);poly([origin,p],shade,null,1.5*scale);
+  poly([origin,p],'#528eff16',null,13*scale);
+  const dx=(p.x-origin.x),dy=(p.y-origin.y),len=Math.max(1,Math.hypot(dx,dy));
+  const rail=(t,r)=>({x:origin.x+dx*t-r*dy/len,y:origin.y+dy*t+r*dx/len});
+  for(const side of [-1,1])poly([rail(0,side*3),rail(1,side*3)],shade,null,.95*scale);
+  for(let k=0;k<3;k++){
+   const t=.4+.085*k;
+   poly([rail(t,-4),rail(t+.016,0),rail(t,4)],'#81aed8bc',null,1.15*scale);
+  }
   for(let i=1;i<15;i++){
    const f=i/15;dot({x:origin.x*(1-f)+p.x*f,y:origin.y*(1-f)+p.y*f},1.1,'#91dcff88');
   }
  }
  // Clockwise dials represent live occupancy and waiting requests.
- halo(origin,.37*base,'#00deb52c');
+ halo(origin,.39*base,'#00deb542');
+ for(let k=0;k<60;k++) {
+   const rad=k*tau/60;
+   const at=r=>P(gate.x+Math.cos(rad)*r,gate.z+Math.sin(rad)*r,.001);
+   poly([at(.263),at(k%5?.271:.283)],k%5?'#5fd9cf56':'#91faf3af',null,.95*scale);
+ }
  for(const r of [.135,.171,.206,.254])arc(gate,r,0,'#54dfdd46',.8);
  for(let i=0;i<10;i++){
   const angle=i*tau/10+.12;
@@ -136,8 +165,10 @@ function draw(){
   const traffic=back?[s,gate,n]:[n,gate,s];
   const [from,to]=back?(q.progress<.35?traffic.slice(0,2):traffic.slice(1)):(q.stage==='server'?traffic.slice(1):traffic.slice(0,2));
   const fraction=back?(q.progress<.35?q.progress/.35:(q.progress-.35)/.65):q.progress;
-  const lift=(to===n||from===n) ? .056 : .02;
-  poly([pt,point(n,gate,.5,.056),g],col+(q.stage==='queue'?'28':'48'),null,scale);
+  const lift=(to===n||from===n) ? .082 : .028;
+  const mark=selected===String(q.dev)||hovered===String(q.dev);
+  poly(Array.from({length:10},(_,i)=>point(n,gate,i/9,.082)),mark?'#ffffff':col+(q.stage==='queue'?'24':'50'),null,mark?2*scale:scale);
+  if(mark)poly([g,srv],'#fff',null,1.7*scale);
   if(q.stage==='queue'){
    const angle=slot++*tau/48+now*.33;
    traces.push([P(gate.x+.217*Math.cos(angle),.217*Math.sin(angle),.042),col,2.2]);
@@ -154,9 +185,15 @@ function draw(){
  for(const n of screen.slice(0,-3)){
   const live=work.get(n.n.id),token=marks.get(n.n.id);
   const col=live?(live.slow?'#ffc477':live.stage==='return'?colors.ok:'#c1a1ff'):(token||'#7dbdff');
-  const r=limit(n.s*.0066,1.45,4.1)*(live||token?1.42:1);
+  const r=limit(n.s*.0064,1.25,4.1)*(live||token?1.42:1);
   if(live||token){halo(n,6*r,col+'99');arc(n.n,.019,.011,col+'a5',.9,0,tau,12)}
   const stem=pos(n.n,-.018);
+  if(!tiny){
+   const top=pos(n.n,.013),w=r*1.95;
+   const face=(p)=>[{x:p.x-w,y:p.y},{x:p.x,y:p.y-w*.47},{x:p.x+w,y:p.y},{x:p.x,y:p.y+w*.47}];
+   poly(face(stem),col+'57','#111f37',.7);
+   poly(face(top),col+'bb','#17436a',.7);
+  }
   poly([n,stem],col+'77',null,1);
   dot(stem,r*.8,col+'35');dot(n,r*1.65,col+'34');dot(n,r,col);dot({x:n.x-.3*r,y:n.y-.33*r},.38*r,'#e8faff');
  }
@@ -167,20 +204,28 @@ function draw(){
   const hull=(h,r)=>Array.from({length:verts},(_,i)=>{
    const t=i*tau/verts+t0;return P(n.x+r*Math.cos(t),n.z+r*Math.sin(t),h);
   });
-  const levels=central?3:4,r=central?.113:.106;
+  const levels=central?3:5,r=central?.119:.104;
+  const hPlatform=.002;
+  poly(hull(hPlatform-.033,r*1.37),ink+'91','#0e1830',.9);
+  poly(hull(hPlatform-.011,r*1.37),ink+'af',central?'#123a49':'#272b52',1.1);
+  poly(hull(hPlatform,r*1.19),ink+'8f','#0b152c',1);
+  const bp=pos(n,0),tc=pos(n,.33);
+  const beam=ctx.createLinearGradient(bp.x,bp.y,tc.x,tc.y);
+  beam.addColorStop(0,ink+'26');beam.addColorStop(1,ink+'00');
+  poly([{x:bp.x-bp.s*r,y:bp.y},{x:bp.x+bp.s*r,y:bp.y},{x:tc.x+tc.s*r,y:tc.y},{x:tc.x-tc.s*r,y:tc.y}],null,beam);
   for(let j=0;j<levels;j++){
-   const lo=.016+j*(central?.062:.044),hi=lo+(central?.044:.034);
+   const lo=.016+j*(central?.067:.041),hi=lo+(central?.047:.031);
    const top=hull(hi,r),bottom=hull(lo,r);
    const faces=top.map((p,i)=>[p,top[(i+1)%verts],bottom[(i+1)%verts],bottom[i]]);
    faces.sort((u,v)=>u[0].d+u[1].d-v[0].d-v[1].d);
    for(const face of faces){
     const left=face[0].x>face[1].x;
     const gradient=ctx.createLinearGradient(face[0].x,face[0].y,face[1].x,face[1].y);
-    gradient.addColorStop(0,central?'#134356':'#263c74');gradient.addColorStop(1,central?'#147a82':'#424b86');
+    gradient.addColorStop(0,central?'#122e45':'#1d2550');gradient.addColorStop(1,central?'#188e8a':'#5658a8');
     poly(face,ink+'85',gradient,.8);poly([face[2],face[3]],ink+'e0',null,1.3*scale);
     if(left){
      const [u,v,m]=face;
-     for(let q=.16;q<=.34;q+=.15)dot({x:u.x+(v.x-u.x)*q,y:u.y+(v.y-u.y)*q+(m.y-v.y)*.5},1.15*scale,ink);
+     for(let q=.12;q<=.41;q+=.14)dot({x:u.x+(v.x-u.x)*q,y:u.y+(v.y-u.y)*q+(m.y-v.y)*.5},1.15*scale,ink);
     }
    }
    poly(top,ink,central?'#12666e':'#384a88',1.1*scale);
@@ -202,14 +247,14 @@ function draw(){
   const p=pos(n,dy<0?.194:0);
   ctx.font='600 '+(tiny?10:12)+'px monospace';ctx.textAlign='center';ctx.textBaseline='middle';
   const w=ctx.measureText(label).width+(tiny?11:18),h=tiny?20:24;
-  const x=limit(p.x,w*.5+4,W-w*.5-4),y=limit(p.y+dy,55,H-42);
+  const x=limit(p.x,w*.5+4,W-w*.5-4),y=limit(p.y+dy,tiny?59:68,H-42);
   poly([p,{x,y}],c+'88');
   ctx.beginPath();ctx.roundRect(x-w*.5,y-h*.5,w,h,5);ctx.fillStyle='#0c1829ed';ctx.fill();ctx.strokeStyle=c+'80';ctx.lineWidth=.8;ctx.stroke();ctx.fillStyle=c;ctx.fillText(label,x,y+.5);
  }
- tag(gate,'GW · '+opts.method,colors.ok,tiny?-23:-34);
+ tag(gate,'GW · '+opts.method.toUpperCase(),colors.ok,tiny?-23:-34);
  tag(a,'ECHO 01','#b3c7ff',tiny?17:25);tag(b,'ECHO 02','#b3c7ff',tiny?17:25);
- if(!tiny&&Math.abs(yaw)<.15&&zoom<=1.06){
-  const cloud={x:-.48,z:.86,y:0};
+ if(!tiny&&H>450&&Math.abs(yaw)<.15&&zoom<=1.06&&pitch<.7){
+  const cloud={x:-.65,z:.74,y:0};
   tag(cloud,opts.n+' SENSORS','#9fceff',18);
  }
 }
@@ -229,10 +274,15 @@ function status(){
 function renderRun(replay=false){
  const seed=limit(Math.round(Number($('#seed').value)||1),1,999999);$('#seed').value=seed;
  opts={method:$('#policy').value,n:+$('#count').value,scenario:$('#scenario').value,seed};
- result=Lab.run(opts);comparison=Lab.compare(opts);makeNodes();select('');
+ result=Lab.run(opts);comparison=Lab.compare(opts);
+ choices=result.requests.filter(q=>q.socket).sort((a,b)=>a.admit-b.admit||a.dispatch-b.dispatch);
+ changeTimes=choices.filter(q=>q.socket.possible);
+ $('#ticks').innerHTML=[...new Set(changeTimes.map(x=>x.admit))].map(t=>'<i style="left:'+(t/result.duration*100)+'%"></i>').join('');
+ matrixPending=true;selected='';makeNodes();select('');$('.trace').hidden=true;
  trend=Array.from({length:101},(_,i)=>Lab.at(result,result.duration*i/100).summary.rate);
  $('#scrub').max=result.duration;$('#end').textContent=time(result.duration);
- seek(replay?0:Math.min(224,result.duration*.14));
+ const pivot=changeTimes[0]?.admit;
+ seek(replay?0:(pivot ?? Math.min(224,result.duration*.14)));
  setPlay(page==='network'&&(replay||!matchMedia('(prefers-reduced-motion: reduce)').matches));
  updateComparison();showCode();
 }
@@ -244,7 +294,7 @@ function plot(){
 function panel(){
  status();
  const s=active.summary;
- $('#scrub').value=elapsed;$('#clock').textContent=time(elapsed);
+ $('#scrub').value=elapsed;$('#scrub').style.setProperty('--time',(elapsed/result.duration*100)+'%');$('#clock').textContent=time(elapsed);
  $('#success').textContent=s.total?pct(s.rate):'—';
  $('#quality').textContent=fa(s.ok)+' از '+fa(s.total)+' عرضه';
  $('#inflight').textContent=fa(s.pending)+' در جریان';
@@ -256,7 +306,7 @@ function panel(){
  if($('#events').dataset.rows!==rows){
   $('#events').innerHTML='<div>'+rows+'</div>';$('#events').dataset.rows=rows;
  }
- plot();nodePanel();
+ plot();nodePanel();livePanel();
 }
 function select(k){
  selected=k;$('#inspect').value=k;$('#nodeinfo').hidden=!k;nodePanel();dirty=true;
@@ -269,7 +319,8 @@ function nodePanel(){
  if(selected==='gate'){
   const s=active.summary;
   content+=row('سیاست',opts.method)+row('در حال خدمت',s.busy)+row('صف',s.queued)+row('انقضای صف',s.waitingExpired)+row('انقضای اتصال',s.handshakeExpired);
-  if(opts.method==='B13')content+=row('عبور با اولویت',s.bypasses);
+  if(['B13','Shadow','Active'].includes(opts.method))content+=row('عبور با اولویت',s.bypasses);
+  if(choices.length)content+=row('رکورد مشاهده',s.samples)+row('نامزد تأخیر',s.flagged)+row('تغییر نسبت به سایه',s.changed);
   const round=result.requests.findLast(q=>q.start<=elapsed)?.round||1;
   const d=result.decisions[round-1],probe=d.probe;
   content+=row('دور / انتخاب',round+' / '+d.mode)+row('سن پایش',probe.valid?time(probe.age):'—');
@@ -282,6 +333,9 @@ function nodePanel(){
   else {
    content+='<p>'+labels[q?q.stage:latest.status]+' • '+(latest.slow?'حسگر کند':'حسگر عادی')+'</p>';
    content+=row('شمارهٔ درخواست','#'+latest.id)+row('عرضه',time(latest.start))+row('پذیرش',latest.admit!==null&&latest.admit<=elapsed?time(latest.admit):'—')+row('مهلت',time(latest.start+Lab.config.deadline))+row('زمان سپری‌شده',time(Math.min(elapsed,latest.end)-latest.start));
+   if(latest.readout && latest.start+latest.readout.observedAge<=elapsed){
+    content+=row('بایت در نخستین مشاهده',latest.readout.available)+row('امتیاز تأخیر',latest.readout.rank+' / 3');
+   }
    if(latest.bypassed&&latest.admit!==null&&latest.admit<=elapsed)content+='<p>پذیرش با اولویت محدود</p>';
    if(latest.serverAt!==null&&latest.serverAt<=elapsed)content+=row('خدمت','Echo 0'+latest.server);
   }
@@ -311,6 +365,10 @@ function updateComparison(){
  $('#deltaDetails').innerHTML='تفاوت سهم موفقیت <bdi>B11</bdi> منهای <bdi>FIFO60</bdi> در کل، به واحد درصد. برای زیرگروه کند این تفاوت <bdi>'+(ready.slowTotal?diff(ready.slowRate,fifo.slowRate):'—')+'</bdi> است.';
  const priority=comparison.find(s=>s.method==='B13');
  $('#priorityDetails').innerHTML='در قیاس با <bdi>B11</bdi>، تغییر سهم موفقیت کل <bdi>'+diff(priority.rate,ready.rate)+'</bdi> واحد درصد و تغییر سهم موفقیت حسگرهای کند <bdi>'+(priority.slowTotal?diff(priority.slowRate,ready.slowRate):'—')+'</bdi> واحد درصد بود. در این اجرا '+fa(priority.bypasses)+' بار درخواست دیرآماده از یک عضو آمادهٔ قدیمی‌تر عبور کرد.';
+ $('#pairRange').hidden=true;$('#paired').disabled=false;
+ const live=comparison.find(x=>x.method==='Active'),shadow=comparison.find(x=>x.method==='Shadow');
+ $('#liveDetail').innerHTML='در اجرای فعال، '+fa(live.samples)+' مشاهده و '+fa(live.changed)+' تغییر نوبت نسبت به قاعدهٔ سایه در وضعیت همان لحظه ثبت شد. اختلاف دو اجرای کامل برای کل درخواست‌ها <bdi>'+diff(live.rate,shadow.rate)+'</bdi> واحد درصد است. هر تغییر به معنی نجات یک پاسخ نیست.';
+ if(page==='compare')matrix();
  $('#sensitivityAlt').hidden=true;$('#sensitivityPriority').disabled=false;
  $('#sensitivity').hidden=true;$('#seeds').disabled=false;
 }
@@ -327,7 +385,7 @@ function pick(e){
  }
  return closest;
 }
-function turn(dx,dy){yaw+=dx;pitch=limit(pitch+dy,.2,1.34);dirty=true}
+function turn(dx,dy){overhead=false;$('[data-cam=top]').setAttribute('aria-pressed','false');yaw+=dx;pitch=limit(pitch+dy,.2,1.34);dirty=true}
 function zoomBy(f){zoom=limit(zoom*f,.62,2.8);dirty=true}
 function release(){
  drag=null;canvas.style.cursor='grab';hovered='';$('.hover').hidden=true;dirty=true;
@@ -358,7 +416,11 @@ document.addEventListener('keydown',e=>{
 });
 all('[data-cam]').forEach(button=>button.onclick=()=>{
  const a=button.dataset.cam;
- if(a==='home'){yaw=0;pitch=.56;zoom=1;dirty=true}
+ if(a==='home'||a==='top'){
+  overhead=a==='top'&&!overhead;
+  $('[data-cam=top]').setAttribute('aria-pressed',String(overhead));
+  yaw=0;pitch=overhead?1.28:.56;zoom=1;dirty=true
+ }
  else if(a==='full')$('.scene').classList.toggle('max');
  else zoomBy(a==='in'?1.18:1/1.18);
 });
@@ -377,7 +439,7 @@ $('#scrub').oninput=e=>{setPlay(false);seek(+e.target.value)};
 $('#speed').onchange=e=>rate=+e.target.value;
 $('#again').onclick=()=>{go('network');renderRun(true)};
 $('#export').onclick=()=>{
- const data=JSON.stringify({label:'SYNTHETIC — educational model only',version:'R13',config:Lab.config,comparison,run:result},null,2);
+ const data=JSON.stringify({label:'SYNTHETIC — educational model only',version:'R15',config:Lab.config,comparison,run:result},null,2);
  const link=document.createElement('a');link.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));
  link.download='synthetic-'+opts.method+'-'+opts.scenario+'-'+opts.n+'-'+opts.seed+'.json';
  link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1500);
@@ -403,13 +465,90 @@ let resume=false;
 function go(target){
  if(target===page)return;
  if(page==='network'){resume=playing;setPlay(false)}
- page=target;
+ page=target;if(page==='compare')matrix();
  all('[data-page]').forEach(el=>el.dataset.page===page?el.setAttribute('aria-current','page'):el.removeAttribute('aria-current'));
  all('.view').forEach(el=>el.hidden=el.id!==page);
  if(page==='network'){resize();setPlay(resume&&elapsed<result.duration)}
 }
 all('[data-page]').forEach(el=>el.onclick=()=>go(el.dataset.page));
-$('#policy').innerHTML=Lab.methods.map(v=>'<option>'+v+'</option>').join('');$('#policy').value='B11';
+$('#policy').innerHTML=Lab.methods.map(v=>'<option>'+v+'</option>').join('');$('#policy').value='Active';
 all('.choices select, #seed').forEach(el=>el.onchange=()=>renderRun());
-resize();renderRun();requestAnimationFrame(tick);
+function focusChoice(){
+ const latest=choices.findLast(q=>q.admit<=elapsed);
+ if(!latest)return;
+ return changeTimes.find(q=>q.admit===latest.admit)||latest;
+}
+function livePanel(){
+ const q=focusChoice(),s=active.summary;
+ const row=(k,v)=>'<div><span>'+k+'</span><b dir="ltr">'+v+'</b></div>';
+ $('#nextChoice span').textContent=changeTimes.length?'تغییر نوبت بعدی':'پذیرش بعدی';
+ const o=q?.readout,mode=opts.method;
+ $('#probeTitle').innerHTML=q?'<bdi>'+name(q.dev)+' · '+q.admit+' ms</bdi> &nbsp; '+(q.socket.changed?'تغییر نوبت':q.socket.possible?'اختلاف با حالت فعال':'پذیرش'):(choices.length?'در انتظار نخستین پذیرش':'نمایش وضعیت دروازه');
+ $('#probeStats').innerHTML=choices.length?
+  row('سن آمادگی',o?o.observedAge+' ms':'—')+row('بایت آماده',o?o.available+' B':'—')+row('صف در مشاهده',o?o.depth+' / 48':'—')+row('اشغال در مشاهده',o?o.occupied+' / 10':'—')+row('امتیاز تأخیر',o?o.rank+' / 3':'—'):
+  row('عرضه',s.total)+row('در جریان',s.pending)+row('پاسخ به‌موقع',s.ok)+row('عبور با اولویت',s.bypasses)+row('صدک ۹۵',s.ok+s.late?s.p95+' ms':'—');
+ $('#explain').textContent=choices.length?'بازرسی صف':'نمایش حالت فعال';
+ if(!o){$('.trace').hidden=true;return}
+ if($('.trace').hidden)return;
+ const c=q.socket;
+ const dev=id=>'<bdi>'+name(result.requests[id-1].dev)+'</bdi>';
+ $('#traceRead').innerHTML='در '+fa(q.start+o.observedAge)+' میلی‌ثانیه، برای '+dev(q.id)+' تعداد '+fa(o.available)+' بایت مصنوعی آماده بود. در همان لحظه '+fa(o.depth)+' درخواست در صف و '+fa(o.occupied)+' جایگاه درگیر بود.';
+ $('#traceRank').textContent='سهم زمان آمادگی '+fa(o.rank-Number(o.pressure))+' و سهم فشار '+fa(Number(o.pressure))+' است. حاصل جمع '+fa(o.rank)+' شد. '+(o.flag?'این درخواست نامزد اولویت بود.':'این درخواست نامزد اولویت نبود.');
+ $('#traceChoice').innerHTML='در '+fa(q.admit)+' میلی‌ثانیه، نخستین درخواست آماده '+dev(c.head)+' بود. انتخاب سایه '+dev(c.reference)+' و انتخاب فعال '+dev(c.alternative)+' است. '+(c.lastBonus?'در گام قبلی سبقت رخ داده بود. ':'')+'در این اجرا '+dev(q.id)+' پذیرفته شد.';
+}
+function chooseNext(){
+ const list=changeTimes.length?changeTimes:choices.length?choices:result.requests.filter(q=>q.admit!==null).sort((a,b)=>a.admit-b.admit);
+ const q=list.find(q=>q.admit>elapsed)||list[0];if(!q)return;
+ setPlay(false);
+ if(choices.length) $('.trace').hidden=false;
+ seek(q.admit);
+ select(choices.length?'':String(q.dev));
+}
+$('#nextChoice').onclick=chooseNext;
+$('#explain').onclick=()=>{
+ if(!choices.length){const t=elapsed;$('#policy').value='Active';renderRun();seek(t)}
+ if(!focusChoice()){chooseNext();return}
+ setPlay(false);$('.trace').hidden=false;livePanel();
+};
+$('#hideTrace').onclick=()=>$('.trace').hidden=true;
+function matrix(){
+ if(!matrixPending)return;
+ const formatted=d=>(d>0?'+':'')+d.toFixed(2);
+ $('#strip').innerHTML=[...$('#scenario').options].map(o=>{
+  const results=['Active','Shadow'].map(method=>Lab.run({...opts,scenario:o.value,method}).summary);
+  const d=results[0].rate-results[1].rate;
+  return '<button class="'+(d>0?'positive':d<0?'negative':'neutral')+'" data-load="'+o.value+'" aria-pressed="'+(opts.scenario===o.value)+'"><span>'+o.textContent+'</span><b dir="ltr">'+formatted(d)+'</b></button>';
+ }).join('');
+ matrixPending=false;
+}
+$('#strip').onclick=e=>{
+ const b=e.target.closest('[data-load]');if(!b)return;
+ $('#scenario').value=b.dataset.load;$('#policy').value='Active';go('network');renderRun();
+ $('#network').scrollIntoView({block:'nearest'});
+};
+$('#paired').onclick=()=>{
+ const t=Lab.sensitivity(opts,24,'Active','Shadow').all;
+ $('#pairRange').innerHTML='میانهٔ اختلاف کل در ۲۴ بذر <bdi>'+t.median.toFixed(2)+'</bdi> واحد درصد است. '+fa(t.positive)+' افزایش، '+fa(t.negative)+' کاهش و '+fa(t.tie)+' تساوی ثبت شد.';
+ $('#pairRange').hidden=false;$('#paired').disabled=true;
+};
+const launch=new URLSearchParams(location.hash.slice(1));
+for(const [key,field] of [['policy','method'],['count','n'],['scenario','scenario']]){
+ const e=$('#'+key);if([...e.options].some(o=>o.value===launch.get(field)))e.value=launch.get(field);
+}
+if(/^\d{1,6}$/.test(launch.get('seed')))$('#seed').value=launch.get('seed');
+$('#share').onclick=async()=>{
+ const address=new URL(location.href);address.hash=new URLSearchParams({...opts,at:Math.floor(elapsed),page});
+ const display=$('#copied');
+ clearTimeout(copiedTimer);
+ try{
+  await navigator.clipboard.writeText(address.href);
+  display.textContent=location.protocol==='file:'?'پیوند محلی کپی شد':'پیوند این لحظه کپی شد';
+ }catch{display.textContent=address.href}
+ display.hidden=false;copiedTimer=setTimeout(()=>display.hidden=true,5200)
+};
+resize();renderRun();
+if(/^\d+$/.test(launch.get('at'))){setPlay(false);seek(Number(launch.get('at')))}
+if(['compare','source','guide'].includes(launch.get('page')))go(launch.get('page'));
+requestAnimationFrame(tick);
+
 })();

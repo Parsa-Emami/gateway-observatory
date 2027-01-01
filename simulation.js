@@ -9,8 +9,8 @@
   const config = Object.freeze({
     slots: 10, deadline: 95, queue: 48, ttl: 60, timer: 58, rounds: 3
   });
-  const methods = Object.freeze(['B0', 'B1', 'B3', 'B10', 'FIFO60', 'B11', 'B13']);
-  const scenarios = Object.freeze(['steady', 'burst', 'slow', 'telemetry']);
+  const methods = Object.freeze(['B0', 'B1', 'B3', 'B10', 'FIFO60', 'B11', 'B13', 'Shadow', 'Active']);
+  const scenarios = Object.freeze(['steady', 'burst', 'slow', 'telemetry', 'four', 'eight', 'shift', 'overload']);
   const meta = Object.freeze({
     B0: 'Fixed ten-slot admission and a 100 ms handshake budget.',
     B1: 'Teaching planner. A reliability gate can veto a short timer.',
@@ -18,6 +18,8 @@
     B10: 'Brief capacity wait and an occupancy-sensitive handshake timer.',
     FIFO60: 'Up to 48 pending. Dispatch by release order regardless of readiness.',
     B11: 'Up to 48 pending. Dispatch the earliest released readable request.',
+    Shadow: 'Read the synthetic socket features but retain B11 ordering.',
+    Active: 'A toy delay index can trigger one bounded promotion under pressure.',
     B13: 'Prioritize late first readability once, then return to B11 after a bypass.'
   });
 
@@ -42,6 +44,10 @@
   // Create all exogenous work BEFORE applying any policy. Outcomes never affect the RNG.
   function calendar({n, scenario, seed}) {
     const rand = draw(seed);
+    // A distinct stream keeps the original workload identical for the first four scenarios.
+    const bytes = draw(seed ^ 0xcab07);
+    const fixedBatch = ({four:4, eight:8, overload:8})[scenario] || 0;
+    const period = scenario === 'overload' ? 3 : 7;
     const rounds = [];
     let base = 0;
     for (let round = 0; round < config.rounds; round++) {
@@ -54,7 +60,7 @@
       // A toy, contemporaneous probe. No planner can inspect the next calendar.
       const pulse = scenario === 'burst' || scenario === 'telemetry';
       const probe = {
-        pressure: (pulse ? 73 : scenario === 'slow' ? 67 : 30) + rand(-8, 8),
+        pressure: (pulse || fixedBatch || scenario==='shift' ? 73 : scenario === 'slow' ? 67 : 30) + rand(-8, 8),
         uncertainty: (round === 1 ? 38 : 12) + rand(-5, 5),
         drift: (scenario === 'slow' ? 35 : 10) + rand(0, 9),
         age: rand(5, 38),
@@ -63,19 +69,23 @@
       if (scenario === 'telemetry' && round === 1) probe.age = 170;
       let tick = base;
       for (let j = 0; j < n; j++) {
+        const batch = scenario==='shift' && j>=Math.floor(n/3) && j<Math.floor(2*n/3) ? 8 : fixedBatch;
         const surge = pulse && j >= n * 0.25 && j < n * 0.75;
-        const pct = scenario === 'slow' ? 62 : surge ? 36 : 17;
+        const pct = scenario === 'slow' ? 62 : (surge || batch) ? 36 : 17;
         const delayed = rand(1, 100) <= pct;
-        const delay = delayed ? rand(26, 46) : rand(1, 5);
+        const baselineDelay = delayed ? rand(26, 46) : rand(1, 5);
+        const delay = batch && !delayed && bytes(1, 3)===1 ? bytes(14,22) : baselineDelay;
         const start = Math.floor(tick);
         jobs.push({
           id: round * n + j + 1, dev: devs[j], round: round + 1,
           slow: delay >= 24, start, delay, ready: start + delay,
+          // Teaching value becomes visible only when the first data are ready.
+          firstBytes: bytes(1, 5) === 1 ? bytes(24, 76) : bytes(192, 896),
           arrival: start + rand(4, 9), work: rand(8, 17),
           service: rand(4, 9), down: rand(6, 11) + (rand(1, 16) === 1 ? 14 : 0), server: rand(1, 2)
         });
         // Six simultaneous releases in each burst group. Time remains monotone.
-        tick += surge ? (j % 6 === 5 ? 6 : 0) : (scenario === 'steady' ? 4 : 3.6);
+        tick += batch ? ((j+1) % batch === 0 ? period : 0) : surge ? (j % 6 === 5 ? 6 : 0) : (scenario === 'steady' ? 4 : 3.6);
       }
       rounds.push({probe, jobs});
       base = jobs.at(-1).start + 160;
@@ -119,18 +129,42 @@
     if (!oldest || lastBonus) return oldest;
     return candidates.find(e => e.readable && e.observedAge >= 24) || oldest;
   }
-  const rules = {B0, B1, B3, B10, FIFO60, B11, B13};
+
+  // Educational score. Byte counts are invented and are not TLS signatures.
+  // The selector sees only information already observable at this time.
+  function inspectSocket(observedAge, available, depth, occupied) {
+    const pressure = depth >= 7 || occupied >= 7;
+    const rank = (observedAge >= 24 ? 2 : observedAge >= 14 ? 1 : 0) + Number(pressure);
+    const flag = available > 0 && rank >= 2;
+    return {observedAge, available, depth, occupied, pressure, rank, flag};
+  }
+  function promote(entries, previous, matches) {
+    const head = B11(entries);
+    if (!head || previous || head.inert || head.age >= 43) return head;
+    return entries.find(e => e.readable && !e.inert &&
+      head.age - e.age <= 9 && matches(e)) || head;
+  }
+  function Shadow(entries, previous) {
+    return promote(entries, previous, e => e.observedAge >= 24);
+  }
+  function Active(entries, previous) {
+    return promote(entries, previous, e => e.socket.flag);
+  }
+  const rules = {B0, B1, B3, B10, FIFO60, B11, B13, Shadow, Active};
 
   function code(method) {
     if (!methods.includes(method)) throw new RangeError('Unknown policy');
     const snippet = String(rules[method]);
+    if (method === 'Shadow' || method === 'Active')
+      return [inspectSocket, promote, Shadow, Active, B11].join('\n\n');
     if (method === 'B13') return snippet + '\n\n' + B11;
     return method === 'B1' || method === 'B3' ? snippet + '\n\n' + plan : snippet;
   }
 
   function episode(method, block, all, events, decisions) {
     const {probe, jobs} = block;
-    const buffered = ['B11','FIFO60','B13'].includes(method);
+    const monitoring = method === 'Active' || method === 'Shadow';
+    const buffered = monitoring || ['B11','FIFO60','B13'].includes(method);
     const brief = method === 'B10';
     const policy = buffered || brief
       ? {slots: config.slots, timer: brief ? null : config.timer, mode: method}
@@ -210,16 +244,33 @@
       // Observe once, even while all workers are occupied. Neither the injected
       // delay nor the diagnostic group is an input to the selector.
       for (const q of waiting) {
-        if (q.observedAge === null && q.ready <= t) q.observedAge = t - q.start;
+        if (q.observedAge === null && q.ready <= t) {
+          q.observedAge = t - q.start;
+          if (monitoring) q.readout = inspectSocket(q.observedAge,q.firstBytes,waiting.length,busy.length);
+        }
       }
       while (busy.length < policy.slots && waiting.length) {
         const candidates = waiting.map((q, index) => ({
-          index, readable: q.observedAge !== null, observedAge: q.observedAge
+          index, readable: q.observedAge !== null, observedAge: q.observedAge,
+          age: t - q.start, socket: q.readout
         }));
         const selected = brief ? candidates[0] : rules[method](candidates, lastBonus);
         if (!selected) break;
+        const head = B11(candidates);
+        if (monitoring) {
+          const chosen = waiting[selected.index];
+          // One-step counterfactual on this exact state. No future outcome enters the rule.
+          const alt = Active(candidates,lastBonus);
+          const reference = Shadow(candidates,lastBonus);
+          chosen.socket = {
+            head: waiting[head.index].id, alternative: waiting[alt.index].id,
+            reference: waiting[reference.index].id,
+            observed: head.socket, selected: selected.socket,
+            changed: selected !== reference, possible: alt !== reference, lastBonus
+          };
+        }
         const q = waiting.splice(selected.index, 1)[0];
-        q.bypassed = method === 'B13' && selected !== B11(candidates);
+        q.bypassed = (method === 'B13' || monitoring) && selected !== head;
         admit(q, t);
         // Expiry, rejection and an unsuccessful search leave this state intact.
         lastBonus = q.bypassed;
@@ -234,12 +285,21 @@
     const summary = {method, total: 0, ok: 0, late: 0, drop: 0, expired: 0,
       slowTotal: 0, slowOk: 0, slowResolved: 0, queued: 0, busy: 0, peak: 0,
       resolved: 0, pending: 0, rate: 0, slowRate: 0, p95: 0,
-      waitingExpired: 0, handshakeExpired: 0, bypasses: 0};
+      waitingExpired: 0, handshakeExpired: 0, bypasses: 0, pressured: 0, alternatives: 0, changed: 0, samples: 0, flagged: 0};
     const replies = [];
     for (const q of requests) {
       if (q.start > t) break;
       summary.total++;
       if (q.bypassed && q.admit <= t) summary.bypasses++;
+      if (q.readout && q.start + q.readout.observedAge <= t) {
+        summary.samples++;
+        if (q.readout.pressure) summary.pressured++;
+        if (q.readout.flag) summary.flagged++;
+      }
+      if (q.socket && q.admit <= t) {
+        if (q.socket.changed) summary.changed++;
+        if (q.socket.possible) summary.alternatives++;
+      }
       if (q.slow) summary.slowTotal++;
       if (q.end <= t) {
         summary[q.status]++;

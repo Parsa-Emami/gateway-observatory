@@ -1,0 +1,65 @@
+<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src 'self' data:; connect-src 'none'; img-src 'none'; form-action 'none'; object-src 'none'; base-uri 'none'">
+<title>گزارش محلی | رصدخانهٔ دروازه</title>
+<style>
+@font-face{font-family:lab;src:url('noto-fa.woff')}*{box-sizing:border-box}body{font:15px/1.95 lab,Tahoma,sans-serif;background:#07111d;color:#e5ebf3;margin:0}main{width:min(1200px,94%);margin:auto;padding:20px 0 60px}header,.flex,.nav,.legend{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header{border-bottom:1px solid #284251;padding:4px 0 17px}h1{font-size:clamp(24px,4vw,38px);margin:20px 0 0;line-height:1.65}p{margin:6px 0 16px;color:#a4bed0}h2{font-size:18px;margin:7px 0}small,label{color:#a8bfce}a,button,select,.file{cursor:pointer;color:#e7f4fe;background:#15283c;border:1px solid #30516b;border-radius:10px;text-decoration:none;font:inherit;font-size:14px;padding:6px 14px}select{max-width:100%;min-width:100px}button:hover,.file:hover,a:hover{border-color:#63dfcd}button:focus-visible,select:focus-visible,a:focus-visible,.file:focus-within{outline:3px solid #f3ab5d}.file{background:#60e3d2;color:#07211e;font-weight:bold;position:relative;overflow:hidden}.file input{font-size:16px;position:absolute;opacity:0;width:100%;height:100%;inset:0;cursor:pointer}section,.blank{padding:18px 23px;background:#0e1e2e;border:1px solid #253e50;border-radius:19px;margin-top:16px}.blank{padding:6vh 5vw;min-height:300px;background:radial-gradient(circle at 12% 65%,#0e4548,transparent 46%),#0d2033}bdi,code,.mark{font-family:system-ui,sans-serif;direction:ltr;unicode-bidi:isolate}.mark{font-weight:700;letter-spacing:.18em;color:#7ae2d5;font-size:12px}.hint{font-size:13px;color:#a3bccf}#status{color:#ffbf84}body:not(.loaded) #analysis,.loaded #intro{display:none}.nav{justify-content:flex-start;gap:16px}.nav label{display:grid;gap:5px}.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}.chart{display:grid;grid-template-columns:66px 1fr 72px;gap:10px;text-align:left;align-items:center;margin:11px 0;direction:ltr}.chart i{background:#253c51;display:block;height:14px;border-radius:6px}.chart i em{background:#77a5d4;height:100%;border-radius:6px;display:block}.chart:nth-child(4) i em{background:#f1b874}.chart:last-child i em{background:#62ddcb}.chart span{font-size:14px;font-variant-numeric:tabular-nums}.summary{border-right:3px solid #60e3d2;padding:5px 14px;margin:14px 0;background:#0c2c3a;color:#ebf6ff}.summary bdi{color:#7be7d5}.track{display:flex;gap:2px;direction:ltr;flex-wrap:wrap;margin:18px 0}.track button{flex:auto;min-width:25px;max-width:33px;border:0;font:12px system-ui;padding:6px 1px;color:#061524;background:#6ad8ca;border-radius:4px}.track button.late{background:#ffbf84}.track button.miss{background:#f48791}.track button.on{outline:2px solid #fff;outline-offset:1px}.legend{font-size:12px;justify-content:flex-start}.legend span::before{content:"";display:inline-block;background:var(--c);width:9px;height:9px;margin-left:7px;border-radius:2px}.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;white-space:nowrap}td,th{text-align:right;border-bottom:1px solid #294052;padding:9px}th{color:#b6cddd;font-size:13px}td{font-size:14px}.kpi{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:12px}.kpi div{padding:11px;background:#122940;border-radius:10px}.kpi strong{display:block;font-size:20px;direction:ltr;text-align:right;color:#82e5dc}.kpi span{font-size:12px;color:#b4ccda}#source{color:#81e6d2}#detail{padding-top:4px}#source,#status{overflow-wrap:anywhere}#intro h2{font-size:24px}footer{margin-top:20px;color:#819caf;font-size:12px} [hidden]{display:none!important}
+@media(max-width:720px){main{width:94%}section{padding:12px}.grid{grid-template-columns:1fr;gap:0}.nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}select{min-width:0;padding:8px}header{font-size:13px}.kpi{grid-template-columns:1fr 1fr}.chart{grid-template-columns:56px 1fr 65px}.mark{font-size:10px}.track button{font-size:11px}#intro h2{font-size:20px}}
+</style>
+<main><header><a id="home" href="./index.html">بازگشت به شبکه</a><span class="mark">GATEWAY / LOCAL VIEW</span></header>
+<div class="flex"><h1>مرور پروندهٔ محلی</h1><label class="file">انتخاب پروندهٔ JSON<input id="load" aria-label="انتخاب پروندهٔ محلی" type="file" accept=".json,application/json"></label></div>
+<p>پردازش در حافظهٔ همین صفحه انجام می‌شود. فایل شما به سرور فرستاده نمی‌شود و با بستن صفحه از دسترس نمایشگر خارج می‌شود.</p>
+<div id="intro" class="blank"><span class="mark">01 &nbsp; / &nbsp; 02 &nbsp; / &nbsp; 03</span><h2>از بار شبکه تا یک پاسخ مشخص</h2><p>پروندهٔ <code>results.json</code> را از پوشهٔ <code>LocalView</code> بستهٔ پژوهش انتخاب کنید. سپس جمعیت، نوع بار و نوبت اجرا را تغییر دهید. با انتخاب هر خانه می‌توانید سرنوشت همان درخواست را در چهار روش مقایسه کنید.</p><button id="example">دیدن نمونهٔ کاملاً ساختگی</button></div>
+<div role="alert" id="status"></div>
+<div id="analysis">
+<div class="flex"><b id="source"></b><button id="clear">پاک کردن پرونده</button></div>
+<section class="nav"><label>جمعیت<select id="size"></select></label><label>الگوی ورود<select id="wave"></select></label><label>تقویم مشترک<select id="seq"></select></label><label>نمایش درخواست‌های<select id="arm"></select></label></section>
+<div class="grid"><section><h2>پاسخ به‌موقع کل</h2><div id="all"></div></section><section><h2>گروه کند</h2><div id="slow"></div></section></div>
+<div class="summary" id="summary"></div>
+<section><h2>مقایسه در همهٔ تقویم‌های این وضعیت</h2><div class="scroll"><table><thead><tr><th>روش</th><th>پاسخ به‌موقع</th><th>گروه کند</th><th>پردازنده، ms به‌ازای عرضه</th><th>تغییر انتخاب</th></tr></thead><tbody id="rates"></tbody></table></div>
+<p class="hint"><bdi>B13</bdi> اجرای رشته‌ای، <bdi>B13N</bdi> اجرای بومی، <bdi>Shadow</bdi> ثبت ویژگی با قاعدهٔ قبلی و <bdi>Live</bdi> تصمیم با قاعدهٔ فوریت است. تفاوت یک انتخاب با جایگزینش روی همان وضعیت، تعداد پاسخ‌های نجات‌یافته را نشان نمی‌دهد.</p></section>
+<section><div class="flex"><h2>درخواست‌های یک تقویم</h2><div class="legend"><span style="--c:#6ad8ca">به‌موقع</span><span style="--c:#ffbf84">دیرهنگام</span><span style="--c:#f48791">بی‌پاسخ معتبر</span></div></div><div class="hint" id="desc"></div><div id="tiles" class="track"></div><h2 id="detail"></h2><div class="scroll"><table><thead><tr><th>روش</th><th>نتیجه</th><th>تا پاسخ، ms</th><th>تا پذیرش، ms</th><th>زمان مشاهده، ms</th><th>بایت موجود</th><th>در صف</th><th>اشغال</th><th>امتیاز</th></tr></thead><tbody id="rows"></tbody></table></div><p class="hint">زمان از موعد عرضه محاسبه شده است. خط تیره یعنی مشاهده‌ای وجود ندارد. امتیاز فوریت مربوط به تأخیر خدمت است. از روی آن نمی‌توان وقوع نفوذ را استنباط کرد.</p></section>
+</div><footer>بازبینی تصویری • برای کنترل اصالت پژوهش از جمع کنترلی و بازپخش آفلاین استفاده کنید.</footer></main>
+<script type="application/json" id="dataset">null</script>
+<script>
+'use strict';
+const el=id=>document.getElementById(id), names=['B13','B13N','Shadow','Live'], waves={spread:'پراکنده',surge:'گروه چهارتایی',dense:'گروه هشت‌تایی',shift:'تغییر ناگهانی'},out=['بی‌پاسخ معتبر','به‌موقع','دیرهنگام'];
+const nf=(n,p=0)=>Number(n).toLocaleString('fa-IR',{maximumFractionDigits:p}), put=(k,t)=>el(k).textContent=t;
+let data=[],pick=0;
+function valid(a){
+ const num=x=>Number.isFinite(x)&&Math.abs(x)<1e8;
+ if(!a||a.version!==15||!Array.isArray(a.cells)||!a.cells.length||a.cells.length>24)throw Error();
+ for(let c of a.cells){
+  if(!Number.isInteger(c.n)||c.n<1||c.n>300||!Object.hasOwn(waves,c.w)||!Array.isArray(c.cases)||!c.cases.length||c.cases.length>80||!Array.isArray(c.ci)||c.ci.length!==2||!c.ci.every(num)||c.ci[0]>c.ci[1])throw Error();
+  for(let t of c.cases){
+   if(!Array.isArray(t)||t.length!==4)throw Error();
+   for(let m of t)if(!num(m.cpu)||!Number.isInteger(m.ch)||!Array.isArray(m.r)||m.r.length!==c.n||!m.r.every((r,i)=>Array.isArray(r)&&r.length===9&&r.every(x=>x===null||num(x))&&[0,1,2].includes(r[0])&&[0,1].includes(r[1])&&t[0].r[i][1]===r[1]))throw Error();
+  }
+ }
+ if(new Set(a.cells.map(c=>c.n+'-'+c.w)).size!==a.cells.length)throw Error();
+ return a.cells
+}
+const current=()=>data.find(c=>c.n===+el('size').value&&c.w===el('wave').value);
+function options(k,v){el(k).replaceChildren(...v.map(([key,n])=>new Option(n,key)))}
+function init(a,source){let v=valid(a);data=v;put('status','');put('source',source);document.body.classList.add('loaded');options('size',[...new Set(v.map(c=>c.n))].map(x=>[x,nf(x)+' حسگر']));options('arm',names.map((s,i)=>[i,s]));el('arm').value='3';size()}
+function size(){options('wave',data.filter(c=>c.n===+el('size').value).map(c=>[c.w,waves[c.w]]));wave()}
+function wave(){pick=0;let c=current();options('seq',c.cases.map((t,i)=>[i,'تقویم '+nf(i+1)]));let D=c.cases,R=names.map((name,m)=>{
+ let rows=D.flatMap(t=>t[m].r),slow=rows.filter(r=>r[1]),ok=q=>q.filter(r=>r[0]===1).length;
+ return [name,ok(rows),rows.length,ok(slow),slow.length,D.reduce((s,t)=>s+t[m].cpu,0)/rows.length,D.reduce((s,t)=>s+t[m].ch,0)]
+});
+ for(let [k,i] of [['all',1],['slow',3]]){
+  el(k).replaceChildren(...R.map(r=>{let v=r[i+1]?100*r[i]/r[i+1]:null,box=document.createElement('div');box.className='chart';box.innerHTML='<bdi></bdi><i><em></em></i><span></span>';box.firstChild.textContent=r[0];box.lastChild.textContent=v===null?'—':nf(v,2)+'٪';box.querySelector('em').style.width=(v||0)+'%';return box}))
+ }
+ let v=(R[3][1]-R[0][1])*100/R[0][2],p=x=>nf(x,2);
+ put('summary','اختلاف کل روش فعال نسبت به روش رشته‌ای در '+nf(D.length)+' تقویم، '+p(v)+' واحد درصد است. '+(D.length>1?'بازهٔ ثبت‌شده از '+p(c.ci[0])+' تا '+p(c.ci[1])+' واحد درصد است. '+(c.ci[0]<=0&&c.ci[1]>=0?'صفر در این بازه قرار دارد.':''):'این نمونه برای آموزش است.'));
+ table('rates',R.map(r=>[r[0],nf(r[1])+' از '+nf(r[2]),nf(r[3])+' از '+nf(r[4]),nf(r[5],3),r[0]==='Live'?nf(r[6]):'—']));tiles()
+}
+function table(k,rows){el(k).replaceChildren(...rows.map(r=>{let tr=document.createElement('tr');for(let s of r){let td=tr.insertCell();td.textContent=s}return tr}))}
+function tiles(){let a=+el('arm').value, t=current().cases[+el('seq').value];let r=t[a].r;
+ put('desc',names[a]+' • شمارهٔ خانه‌ها ترتیب عرضه را نشان می‌دهد. برای دیدن جزئیات یک مورد را انتخاب کنید.');
+ el('tiles').replaceChildren(...r.map((v,j)=>{let b=document.createElement('button');b.className=['miss','','late'][v[0]];b.textContent=nf(j+1);b.title=nf(j+1)+' • '+out[v[0]];b.setAttribute('aria-label',b.title);b.onclick=()=>{pick=j;details(t)};return b}));details(t)}
+function details(t){[...el('tiles').children].forEach((b,i)=>{b.classList.toggle('on',pick===i);b.setAttribute('aria-pressed',i===pick?'true':'false')});put('detail','درخواست '+nf(pick+1)+' • '+(t[0].r[pick][1]?'گروه کند':'گروه عادی'));table('rows',t.map((m,i)=>{let a=m.r[pick];return [names[i],out[a[0]],...a.slice(2).map(v=>v===null?'—':nf(v,2))]}))}
+el('size').onchange=size;el('wave').onchange=wave;el('seq').onchange=el('arm').onchange=tiles;
+el('clear').onclick=()=>{data=[];document.body.classList.remove('loaded');['status','source','summary','detail','desc','all','slow','rows','tiles','rates'].forEach(k=>el(k).replaceChildren());el('dataset').textContent='null';el('load').value=''};
+el('load').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{if(f.size>20e6)throw Error();init(JSON.parse(await f.text()),'پروندهٔ منتخب شما • اعتبارسنجی ساختار')}catch(err){el('clear').click();put('status','ساختار داده تأیید نشد. پروندهٔ results.json همین نسخه را انتخاب کنید.')}};
+el('example').onclick=()=>{let n=48;init({version:15,cells:[{n,w:'surge',ci:[0,0],cases:[names.map((s,m)=>({ch:0,cpu:48+m,r:Array.from({length:n},(_,j)=>{let a=j%3?4:31,delay=a+27+(j*17%61),state=j%12===0?0:delay>95?2:1;return [state,+(j%3===0),state?delay:null,state?a+2:null,...(m<2?[null,null,null,null,null]:[a,810,6,5,a===31?2:0])]})}))]}]},'نمونهٔ آموزشی ساختگی • فاقد اعتبار آزمایشگاهی')};
+let initial=JSON.parse(el('dataset').textContent);if(initial){init(initial,'بستهٔ خصوصی پژوهش • آزمایش محلی');initial=null;el('dataset').textContent='null';el('home').hidden=true}
+</script></html>

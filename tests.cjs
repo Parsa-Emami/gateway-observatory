@@ -11,7 +11,7 @@ assert.equal(JSON.stringify(browser.Lab.run()), JSON.stringify(Lab.run()));
 assert.deepEqual(Lab.run(), Lab.run());
 assert.notDeepEqual(Lab.run({seed: 1}).requests, Lab.run({seed: 73}).requests);
 assert.equal(Lab.run().synthetic, true);
-assert.deepEqual(Lab.methods, ['B0','B1','B3','B10','FIFO60','B11','B13']);
+assert.deepEqual(Lab.methods, ['B0','B1','B3','B10','FIFO60','B11','B13','Shadow','Active']);
 for (const args of [{n:0}, {n:201}, {n:NaN}, {seed:-1}, {seed:4294967296},
   {method:'constructor'}, {method: '__proto__'}, {scenario:'online'}]) {
   assert.throws(() => Lab.run(args), RangeError);
@@ -20,7 +20,7 @@ assert.throws(() => Lab.code('undefined'), RangeError);
 assert.throws(() => Lab.at(Lab.run(), NaN), TypeError);
 
 const work = r => r.requests.map(q => [
-  q.id, q.dev, q.start, q.arrival, q.ready, q.delay, q.work, q.service, q.down, q.server
+  q.id, q.dev, q.start, q.arrival, q.ready, q.delay, q.work, q.firstBytes, q.service, q.down, q.server
 ]);
 
 // Verify replies and residency from raw per-offer timestamps.
@@ -69,12 +69,12 @@ function inspect(r, withQueue = false) {
       continue;
     }
     assert.ok(q.admit >= q.arrival && q.admit < q.end);
-    if (['B11','B13'].includes(method)) assert.ok(q.admit >= q.ready);
+    if (['B11','B13','Shadow','Active'].includes(method)) assert.ok(q.admit >= q.ready);
     if (method === 'B10') assert.ok(q.admit - q.start < 16);
-    if (['B11','FIFO60','B13'].includes(method)) {
+    if (['B11','FIFO60','B13','Shadow','Active'].includes(method)) {
       assert.ok(q.admit - q.start < 60);
       assert.equal(q.timer, 58);
-      if (withQueue && method !== 'B13') {
+      if (withQueue && method !== 'B13' && method !== 'Active' && method !== 'Shadow') {
         // Reconstruct competitors from observed endpoint intervals.
         const skipped = rows.slice(0, index).filter(x => x.arrival <= q.admit &&
           x.end > q.admit && (x.admit === null || x.admit > q.admit) &&
@@ -102,7 +102,53 @@ function inspect(r, withQueue = false) {
     }
   }
   assert.equal(s.bypasses, rows.filter(q => q.bypassed).length);
-  if (method !== 'B13') assert.equal(s.bypasses, 0);
+  if (method !== 'B13' && method !== 'Active' && method !== 'Shadow') assert.equal(s.bypasses, 0);
+  if (['Shadow','Active'].includes(method)) {
+    let possible = 0, flagged = 0, samples=0;
+    for (const q of rows) {
+      const when = Math.max(q.ready,q.arrival);
+      if (when>=q.end) {assert.ok(!q.readout);continue}
+      const o=q.readout;
+      const depth=rows.filter(x=>x.arrival<=when && x.end>when && (x.admit===null || x.admit>=when)).length;
+      const busy=rows.filter(x=>x.admit!==null && x.admit<when && x.release>when).length;
+      assert.equal(o.depth,depth);
+      assert.equal(o.occupied,busy);
+      assert.equal(o.observedAge,when-q.start);
+      assert.equal(o.available,q.firstBytes);
+      const target=(when-q.start>=24 || (when-q.start>=14 && Math.max(depth,busy)>=7));
+      assert.equal(o.flag,target);
+      flagged+=Number(target);samples++;
+    }
+    for (const round of [1,2,3]) {
+      const group = rows.filter(x=>x.round === round);
+      let prior = false;
+      for (const q of group.filter(x=>x.dispatch).sort((a,b)=>a.dispatch-b.dispatch)) {
+        const t = q.admit;
+        const ready = group.filter(x=>x.arrival<=t && x.ready<=t && t<x.end &&
+          (!x.dispatch || x.dispatch>=q.dispatch));
+        const head = ready[0];
+        const contenders = !prior && t-head.start<43 ? ready.filter(x=>x.start-head.start<=9) : [];
+        const ref=contenders.find(x=>Math.max(x.ready,x.arrival)-x.start>=24)||head;
+        const alt=contenders.find(x=>x.readout.flag)||head;
+        assert.equal(q.id, method==='Active' ? alt.id : ref.id);
+        const o=q.socket;
+        assert.equal(o.head,head.id);
+        assert.equal(o.reference,ref.id);
+        assert.equal(o.alternative,alt.id);
+        assert.equal(o.observed.available,head.firstBytes);
+        assert.equal(o.possible,ref.id!==alt.id);
+        assert.equal(o.changed,q.id!==ref.id);
+        assert.equal(o.lastBonus,prior);
+        assert.equal(q.bypassed,q.id!==head.id);
+        prior = q.bypassed;
+        possible += Number(o.possible);
+      }
+    }
+    assert.equal(s.alternatives,possible);
+    assert.equal(s.flagged,flagged);
+    assert.equal(s.samples,samples);
+    assert.equal(s.changed,method==='Shadow'?0:possible);
+  }
   if (method === 'B13') {
     for (const round of [1,2,3]) {
       const clients = rows.filter(q => q.round === round);
@@ -135,7 +181,7 @@ function inspect(r, withQueue = false) {
   elapsed.sort((a,b) => a-b);
   assert.equal(s.p95, elapsed[Math.ceil(0.95 * elapsed.length)-1] ?? 0);
   assert.equal(s.peak, Math.max(...occupancy));
-  if (['B11','FIFO60','B13'].includes(method)) assert.ok(Math.max(...waiting) <= 48);
+  if (['B11','FIFO60','B13','Shadow','Active'].includes(method)) assert.ok(Math.max(...waiting) <= 48);
   assert.deepEqual(Lab.at(r,r.duration+5).summary, s);
   assert.equal(Lab.at(r,-1).t, 0);
 
@@ -193,7 +239,7 @@ for (const seed of [0,73,4294967295]) for (const n of [1,100,200]) {
 assert.deepEqual([...allTypes].sort(), ['admit','drop','expired','late','offer','ok','queue','ready','server']);
 assert.deepEqual([...timers].sort((a,b)=>a-b), [26,54,58,100]);
 assert.ok(latencies.has(95) && latencies.has(96));
-// Regenerate a small seed panel independently via the seven-policy comparator.
+// Regenerate a small seed panel independently via the all-policy comparator.
 const panel = Lab.sensitivity({seed:71},5);
 for (const [key, metric] of [['all','rate'],['slow','slowRate']]) {
   const diffs = [71,72,73,74,75].map(seed => {
@@ -245,3 +291,33 @@ const renamed = Lab.run();
 renamed.events.pop();
 assert.throws(() => inspect(renamed), assert.AssertionError);
 console.log('PASS | synthetic only | '+runs+' policy runs | '+offers+' offer outcomes | 4 tamper checks');
+
+const chooser = vm.runInNewContext(Lab.code('Active')+'\nActive');
+const a={readable:true,observedAge:5,socket:{flag:false},age:42};
+const b={readable:true,observedAge:17,socket:{flag:true},age:33};
+const unavailable={readable:false};
+const rows=[a,unavailable,unavailable,b];
+assert.equal(chooser(rows,false),b);
+assert.equal(chooser(rows,true),a);
+for(const key of [{age:43},{inert:true}]) {
+  const head={...a,...key};
+  assert.equal(chooser([head,...rows.slice(1)],false),head);
+}
+assert.equal(chooser([a,...rows.slice(1,3),{...b,age:32}],false),a);
+assert.equal(chooser([unavailable],false),undefined);
+const inspectSocket=vm.runInNewContext(Lab.code('Active')+'\ninspectSocket');
+assert.equal(inspectSocket(14,4,7,0).flag,true);
+assert.equal(inspectSocket(13,4,7,0).flag,false);
+assert.equal(inspectSocket(23,4,6,6).flag,false);
+assert.equal(inspectSocket(24,0,8,8).flag,false);
+for (const scenario of ['four','eight','overload']) {
+ const r=Lab.run({scenario,method:'Active'});
+ assert.ok(r.summary.bypasses>0);
+ const k=scenario==='four'?4:8, period=scenario==='overload'?3:7;
+ for (const i of r.requests.filter(x=>x.round===1)) assert.equal(i.start,Math.floor((i.id-1)/k)*period);
+ const taken = r.requests.filter(q=>q.bypassed).sort((x,y)=>x.admit-y.admit)[0];
+ assert.equal(Lab.at(r,taken.admit-0.01).summary.bypasses,0);
+ taken.socket.observed.available=0;
+ assert.throws(()=>inspect(r),assert.AssertionError);
+}
+console.log('PASS | observed inputs, matched shadow, activity gates, group release and 3 feature-tamper controls');

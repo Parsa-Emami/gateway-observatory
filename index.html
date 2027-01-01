@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#080d16">
+<meta name="description" content="آزمایشگاه تعاملی دروازهٔ اینترنت اشیا. در یک شبیه‌سازی محلی سرنوشت درخواست حسگرها را دنبال کنید و سیاست‌های صف را با ورودی یکسان بسنجید.">
+<title>رصدخانهٔ دروازه • Gateway Observatory</title>
+<link rel="stylesheet" href="./design.css">
+</head>
+<body>
+<header>
+ <div class="brand"><svg viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linejoin="round" aria-hidden="true"><path d="M4 31V12L22 2l18 10v20L22 42 4 31zm0-19 18 10 18-10M22 22v20"/><path d="m12 36V17l18-10m2 29V17L14 7" opacity=".55"/></svg><div><h1>رصدخانهٔ دروازه</h1><small>GATEWAY OBSERVATORY</small></div></div>
+ <nav aria-label="بخش‌ها">
+  <button data-page="network" aria-current="page"><i data-i="orbit"></i>شبکه</button>
+  <button data-page="compare"><i data-i="chart"></i>مقایسه</button>
+  <button data-page="source"><i data-i="code"></i>کد روش‌ها</button>
+  <button data-page="guide"><i data-i="book"></i>راهنما</button>
+ </nav>
+ <div class="badge"><em></em>شبیه‌سازی با دادهٔ مصنوعی</div>
+</header>
+<main>
+<section class="choices" aria-label="تنظیم ورودی آزمایش">
+ <label>الگوی بار<select id="scenario"><option value="burst">هجوم ناگهانی</option><option value="steady">بار یکنواخت</option><option value="slow">حسگرهای کند</option><option value="telemetry">اختلال پایش</option></select></label>
+ <label>تعداد حسگر<select id="count"><option value="200">۲۰۰ حسگر</option><option value="100">۱۰۰ حسگر</option></select></label>
+ <label>سیاست دروازه<select id="policy" dir="ltr"></select></label>
+ <label>بذر تکرار<input id="seed" type="number" min="1" max="999999" step="1" value="73" dir="ltr"></label>
+ <button id="again" title="اجرای دوباره از ابتدا"><i data-i="reset"></i>اجرای دوباره</button>
+ <button id="export" title="دریافت رویدادهای ساختگی و نتیجهٔ هر هفت روش"><i data-i="download"></i>دریافت داده</button>
+</section>
+<section id="network" class="view">
+ <div class="scene pane">
+  <div id="projection">
+   <canvas aria-label="نمای سه‌بعدی حسگرها، دروازه و دو خدمت. با کلیدهای جهت‌نما بچرخانید. برای انتخاب یک گره از فهرست زیر استفاده کنید." tabindex="0" id="sky"></canvas>
+   <div class="viewTitle"><h2>مسیر درخواست‌ها</h2><div dir="ltr">IoT <b>→</b> TLS 1.3 <b>→</b> ECHO</div></div>
+   <div id="camera"><button data-cam="home" title="بازنشانی دوربین" aria-label="بازنشانی دوربین"><i data-i="home"></i></button><button data-cam="in" title="بزرگ‌نمایی" aria-label="بزرگ‌نمایی">+</button><button data-cam="out" title="کوچک‌نمایی" aria-label="کوچک‌نمایی">−</button><button data-cam="full" title="بزرگ‌نمایی صحنه" aria-label="بزرگ‌نمایی صحنه"><i data-i="full"></i></button></div>
+   <div class="hover" hidden></div>
+   <div id="nodeinfo" hidden><button id="closeinfo" aria-label="بستن جزئیات">×</button><article></article></div>
+   <div class="legend"><span>حسگر</span><span>درخواست</span><span>کند</span><span>پاسخ</span><span>ناکام</span></div>
+  </div>
+  <div class="tools">
+   <label><i data-i="search"></i><select aria-label="بازرسی گره" id="inspect"></select></label>
+   <span id="hint">با کشیدن تصویر بچرخانید. برای جزئیات روی یک گره بزنید.</span>
+  </div>
+  <div class="player" dir="ltr">
+   <button id="play" aria-label="مکث"></button>
+   <button id="step" title="رویداد بعدی" aria-label="رویداد بعدی"><i data-i="step"></i></button>
+   <output id="clock" for="scrub">0 ms</output>
+   <input id="scrub" type="range" aria-label="زمان شبیه‌سازی" min="0" value="0" step="1">
+   <span id="end"></span>
+   <select id="speed" aria-label="سرعت پخش نسبت به سرعت نمایشی پایه"><option value="10">0.25×</option><option value="20">0.5×</option><option value="40" selected>1×</option><option value="80">2×</option><option value="160">4×</option></select>
+  </div>
+ </div>
+ <aside class="pane">
+  <div class="meter">
+   <div class="between"><h2>پاسخ در مهلت</h2><span id="status"></span></div>
+   <div class="between rate"><strong id="success" dir="ltr">—</strong><small id="quality"></small></div>
+   <svg id="trend" viewBox="0 0 300 54" preserveAspectRatio="none" role="img" aria-label="سهم پاسخ به‌موقع از کل عرضه تا لحظهٔ پخش"></svg>
+   <div class="between note"><span>مهلت سرتاسری ۹۵ میلی‌ثانیه</span><span id="inflight"></span></div>
+  </div>
+  <div class="load">
+   <div class="between"><h3>جایگاه‌های دروازه</h3><b id="slots" dir="ltr"></b></div>
+   <div class="slots"></div>
+   <div class="numbers"><div>در صف انتظار<b id="queued"></b></div><div>رد یا انقضا<b id="failed"></b></div><div>پاسخ دیرهنگام<b id="late"></b></div></div>
+  </div>
+  <div class="log">
+   <div class="between"><h3>جریان رویدادها</h3><span dir="ltr">TIME / ms</span></div>
+   <div id="events"></div>
+  </div>
+ </aside>
+</section>
+<section id="compare" class="view pane paper" hidden>
+ <h2>هر هفت سیاست روی یک ورودی</h2><p id="cmpTitle"></p>
+ <div class="compareGrid"><article><h3>سهم پاسخ‌های به‌موقع از کل درخواست‌ها</h3><p><span class="key1">تمام حسگرها</span><span class="key2">فقط حسگرهای کند</span></p><div id="bars"></div></article><article><h3>مقایسهٔ دو سیاست صف</h3><div id="delta"></div><p id="deltaDetails"></p><p>همهٔ سیاست‌ها با تعداد حسگر، الگو و بذر یکسان تا آخرین رویداد اجرا می‌شوند. نتیجهٔ یک بذر برای تعمیم آماری کافی نیست.</p><button id="seeds">تحلیل حساسیت با ۲۴ بذر</button><p id="sensitivity" hidden></p></article></div>
+ <article class="priority"><h3>اولویت محدود در B13 چه تغییری ایجاد کرد؟</h3><p id="priorityDetails"></p><button id="sensitivityPriority">حساسیت اولویت با ۲۴ بذر</button><p id="sensitivityAlt" hidden></p><p>در این مدل ساده، مرز ۲۴ میلی‌ثانیه دو گروه مصنوعی را کاملاً جدا می‌کند. با هم‌پوشانی زمان آمادگی در شبکهٔ واقعی، اثر اولویت می‌تواند تغییر کند. این سیاست یک آزمایش آموزشی است.</p></article>
+ <div class="tablewrap"><table><caption>شمارش نهایی در شبیه‌سازی</caption><thead><tr><th>روش</th><th>عرضه</th><th>به‌موقع</th><th>کند به‌موقع / کل کند</th><th>دیرهنگام</th><th>رد</th><th>انقضا</th><th>صدک ۹۵ پاسخ‌ها (ms)</th></tr></thead><tbody id="comparison"></tbody></table></div>
+ <p>رد و انقضا از مخرج سهم موفقیت حذف نمی‌شوند. صدک زمان پاسخ فقط به درخواست‌های دارای پاسخ مربوط است. خط تیره نشان می‌دهد نمونه‌ای در آن دسته وجود ندارد.</p>
+</section>
+<section id="source" class="view pane paper" hidden>
+ <h2>کد اجرایی شبیه‌ساز</h2><p>یک سیاست را انتخاب کنید تا منطق واقعی همان تابع در این صفحه نمایش داده شود. نسخهٔ آموزشی، زمان‌ها و آمادگی را مدل می‌کند و اتصال بیرونی برقرار نمی‌کند.</p>
+ <div id="methods"></div><p id="desc"></p>
+ <div class="between"><a href="./simulation.js" target="_blank" rel="noopener">متن کامل موتور شبیه‌سازی ↗</a><button id="copy">کپی کد</button></div>
+ <pre dir="ltr" tabindex="0"><code id="code"></code></pre>
+</section>
+<section id="guide" class="view pane paper" hidden>
+ <h2>یک درخواست را تا دریافت پاسخ دنبال کنید</h2>
+ <div class="steps">
+  <article><span>01</span><h3>انتشار</h3><p>هر حسگر در لحظه‌ای از پیش تعیین‌شده یک درخواست می‌فرستد. ساعت مهلت از همین لحظه شروع می‌شود. آماده شدن اولین دادهٔ یک حسگر کند ممکن است بخشی از این زمان را بگیرد.</p></article>
+  <article><span>02</span><h3>پذیرش در دروازه</h3><p>دروازه حداکثر ده جایگاه دارد. با پر شدن ظرفیت، سیاست تعیین می‌کند که آیا می‌توان منتظر ماند. زمان انتظار و انتخاب عضو بعدی صف، دو تصمیم مجزایند.</p></article>
+  <article><span>03</span><h3>خدمت و بازگشت</h3><p>دو خدمت نمایشی برای مشخص شدن مسیر برگشت رسم می‌شوند. فقط بازگشت موفق تا ۹۵ میلی‌ثانیه پس از عرضه به شمار موفقیت افزوده می‌شود. رد، انقضا و تأخیر در مخرج باقی می‌مانند.</p></article>
+ </div>
+ <h3>سناریوی پیشنهادی برای دفاع</h3>
+ <p>هجوم ناگهانی و ۲۰۰ حسگر را انتخاب کنید. پخش را در لحظهٔ پر شدن ظرفیت نگه دارید. در فهرست بازرسی یک حسگر را باز کنید و رویداد بعدی را بزنید. در مقایسه، نخست دو روش FIFO60 و B11 را با زمان انتظار برابر بسنجید، سپس B10 را با انتظار کوتاه‌تر بررسی کنید. برای بررسی اثر اولویت محدود، B13 را با B11 بسنجید. برای دیدن حساسیت نتیجه، بذر را تغییر دهید. الگوی اختلال پایش همان تقویم هجوم را با اطلاعات کهنه یا ناقص به سیاست‌های متکی به پایش می‌دهد. در این مدل B11 به پایش وابسته نیست.</p>
+ <h3>مقیاس زمان و شیوهٔ خواندن صفحه</h3>
+ <p>نمای اول نزدیک به میانهٔ هجوم نخست باز می‌شود. برای شروع از زمان صفر، «اجرای دوباره» را بزنید. در سرعت پایه، هر ثانیهٔ نمایش معادل ۴۰ میلی‌ثانیه از زمان مدل است. روی رویداد بزنید تا پخش در همان زمان متوقف شود. نمودار کنار شبکه سهم موفقیت تا لحظهٔ جاری را با احتساب درخواست‌های در حال پردازش نشان می‌دهد. بخش مقایسه همیشه نتیجهٔ پایان اجرا را نشان می‌دهد. مکان‌ هندسی گره‌ها و طول مسیرها نمایشی است.</p>
+ <h3>دامنهٔ علمی</h3>
+ <p>تمام داده‌ها در مرورگر ساخته می‌شوند. این نمونه برای فهم سازوکار صف و سنجش کیفیت خدمت طراحی شده است. ارتباط شبکه، رمزنگاری، حسگر فیزیکی، ثبت بسته‌های واقعی و یادگیری مدل را اجرا نمی‌کند. مقادیر این صفحه را به‌عنوان یافتهٔ پایان‌نامه یا نتیجهٔ استقرار واقعی گزارش نکنید. کد روش‌ها و رویدادهای این اجرای مصنوعی قابل بررسی و دریافت‌اند. <a href="./MODEL.md" target="_blank" rel="noopener">جزئیات مدل و نحوهٔ بازتولید ↗</a></p>
+</section>
+<footer><span>اجرای محلی در مرورگر • زمان‌ها و پیام‌ها شبیه‌سازی شده‌اند</span><span dir="ltr">GATEWAY LAB &nbsp; / &nbsp; R13</span></footer>
+</main>
+<script src="./simulation.js"></script><script src="./visual.js"></script>
+</body></html>

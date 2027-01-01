@@ -380,3 +380,32 @@ for(const f of [null,[],[...counters,null],[counters[0],null,counters[2]],...[
 }
 assert.equal(Lab.energy([...counters.slice(0,2),{...counters[2],uJ:19e6}]).netJ,-18);
 console.log('PASS | Guard boundaries, two channels in '+telemetry+' synthetic messages, '+alerts+' flags, '+hidden+' intentionally invisible faults, unavailable/valid/reset counter fixtures');
+
+// R17 synthetic browser channels and strict local-stream record boundaries.
+{
+  const {decide,valid} = require('./stream.js');
+  const c={seq:0,value:null},peer={seq:0,value:null};
+  assert.deepEqual(decide(c,1,372),{decision:'pass',reason:'normal'});
+  const before={...c};
+  for(const [s,v,kind,why] of [
+      [1,372,'cached','retry'],[1,376,'hold','stale'],[6,374,'hold','jump'],
+      [2,385,'hold','drift'],[2,359,'hold','drift'],[0,0,'hold','invalid'],
+      [3,1001,'hold','invalid'],[NaN,375,'hold','invalid'],[4,-1,'hold','invalid']]){
+    assert.deepEqual(decide(c,s,v),{decision:kind,reason:why});
+    assert.deepEqual(c,before);
+  }
+  assert.equal(decide(peer,1,610).decision,'pass');
+  assert.equal(decide(c,5,384).decision,'pass');
+  assert.equal(decide(c,6,372).decision,'pass');
+  assert.deepEqual(peer,{seq:1,value:610});
+  const row={id:1,sensor:200,seq:15,value:820,ts:1700000000000,
+    decision:'pass',reason:'normal',energy_j:null,power_w:null,latency_ms:.125};
+  assert.ok(valid(row));
+  assert.ok(valid({...row,energy_j:1.1,power_w:.7}));
+  for(const patch of [{sensor:0},{sensor:201},{sensor:'23'},{seq:1.5},{ts:NaN},
+      {energy_j:1},{power_w:0},{power_w:-1,energy_j:2},{decision:'<svg>'},
+      {reason:'bad'}, {latency_ms:-1},{latency_ms:Infinity},{id:-1},{value:{}}]){
+    assert.equal(valid({...row,...patch}),false);
+  }
+  console.log('PASS | live-browser dispatch, per-channel separation, receipt reuse, 14 malformed live records rejected, missing energy preserved');
+}

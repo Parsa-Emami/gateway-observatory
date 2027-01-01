@@ -4,24 +4,34 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#080d16">
-<meta name="description" content="آزمایشگاه تعاملی دروازهٔ اینترنت اشیا. در یک شبیه‌سازی محلی سرنوشت درخواست حسگرها را دنبال کنید و سیاست‌های صف را با ورودی یکسان بسنجید.">
-<title>رصدخانهٔ دروازه • Gateway Observatory R16</title>
-<link rel="stylesheet" href="./design.css?v=16">
+<meta name="description" content="آزمایشگاه تعاملی دروازهٔ اینترنت اشیا. جریان زندهٔ پیام‌های دویست حسگر مجازی، پایش رفتار دروازه و آزمایش سیاست‌های صف در مرورگر.">
+<title>رصدخانهٔ دروازه • Gateway Observatory R17</title>
+<link rel="stylesheet" href="./design.css?v=17">
+<link rel="stylesheet" href="./stream.css?v=17">
 </head>
-<body>
+<body class="live17">
 <header>
- <div class="brand"><svg viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linejoin="round" aria-hidden="true"><path d="M4 31V12L22 2l18 10v20L22 42 4 31zm0-19 18 10 18-10M22 22v20"/><path d="m12 36V17l18-10m2 29V17L14 7" opacity=".55"/></svg><div><h1>رصدخانهٔ دروازه</h1><small>GATEWAY OBSERVATORY &nbsp; / &nbsp; 16</small></div></div>
+ <div class="brand"><svg viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linejoin="round" aria-hidden="true"><path d="M4 31V12L22 2l18 10v20L22 42 4 31zm0-19 18 10 18-10M22 22v20"/><path d="m12 36V17l18-10m2 29V17L14 7" opacity=".55"/></svg><div><h1>رصدخانهٔ دروازه</h1><small>GATEWAY OBSERVATORY &nbsp; / &nbsp; 17</small></div></div>
  <nav aria-label="بخش‌ها">
-  <button data-page="network" aria-current="page"><i data-i="orbit"></i>شبکه</button>
+  <button data-page="stream" aria-current="page"><i data-i="orbit"></i>شبکهٔ زنده</button>
+  <button data-page="network"><i data-i="layers"></i>آزمایش صف</button>
   <button data-page="compare"><i data-i="chart"></i>مقایسه</button>
   <button data-page="monitor"><i data-i="shield"></i>پایش</button>
   <button data-page="source"><i data-i="code"></i>کد روش‌ها</button>
   <button data-page="guide"><i data-i="book"></i>راهنما</button>
   <a href="./review.html" aria-label="مرور پروندهٔ محلی" class="reviewLink"><i data-i="folder"></i>پروندهٔ محلی</a>
  </nav>
- <div class="badge"><em></em>شبیه‌سازی با دادهٔ مصنوعی</div>
+ <div class="badge"><em></em><span id="origin17">حسگرهای مجازی</span></div>
 </header>
 <main>
+<section id="switch17" class="only17" aria-label="تنظیم جریان زنده">
+ <div id="signal17" role="status"><b id="light17"><em></em><span id="state17">آغاز اتصال</span></b><span id="source17">دروازهٔ مرورگر</span></div>
+ <div id="config17">
+   <label>الگوی ارسال<select id="load17"><option value="wave">بار متغیر</option><option value="steady">پیوسته</option><option value="group">دسته‌ای</option><option value="peak">پرترافیک</option></select></label>
+   <label>تعداد حسگر<select id="count17"><option value="200">۲۰۰ حسگر</option><option value="100">۱۰۰ حسگر</option></select></label>
+ </div>
+ <button id="dl17" title="دریافت حداکثر ۵۰۰ رویداد اخیر" aria-label="دریافت رویدادهای اخیر"><i data-i="download"></i><span>دریافت رویدادها</span></button>
+</section>
 <section class="choices" aria-label="تنظیم ورودی آزمایش">
  <label>الگوی بار<select id="scenario"><option value="shift">تغییر ناگهانی</option><option value="four">ورود چهارتایی</option><option value="eight">ورود هشت‌تایی</option><option value="overload">اضافه‌بار</option><option value="burst">هجوم ناگهانی</option><option value="steady">بار یکنواخت</option><option value="slow">حسگرهای کند</option><option value="telemetry">اختلال پایش</option></select></label>
  <label>تعداد حسگر<select id="count"><option value="200">۲۰۰ حسگر</option><option value="100">۱۰۰ حسگر</option></select></label>
@@ -36,14 +46,17 @@
  <div class="scene pane">
   <div id="projection">
    <canvas aria-label="نمای سه‌بعدی حسگرها، دروازه و دو خدمت. با کلیدهای جهت‌نما بچرخانید. برای انتخاب یک گره از فهرست زیر استفاده کنید." tabindex="0" id="sky"></canvas>
-   <div class="viewTitle"><h2>مسیر درخواست‌ها</h2><div dir="ltr">IoT <b>→</b> TLS 1.3 <b>→</b> ECHO</div></div>
+   <div class="viewTitle only17"><h2 id="scope17">جریان پیام‌های مجازی</h2><div dir="ltr" id="path17">SENSORS <b>→</b> WORKER <b>→</b> RECEIPT</div></div>
+   <div class="viewTitle demo16"><h2>مسیر درخواست‌ها</h2><div dir="ltr">IoT <b>→</b> TLS 1.3 <b>→</b> ECHO</div></div>
    <div id="camera"><button data-cam="top" title="نمای بالا یا دید سه‌بعدی" aria-label="نمای بالا یا دید سه‌بعدی" aria-pressed="false"><i data-i="layers"></i></button><button data-cam="home" title="بازنشانی دوربین" aria-label="بازنشانی دوربین"><i data-i="home"></i></button><button data-cam="in" title="بزرگ‌نمایی" aria-label="بزرگ‌نمایی">+</button><button data-cam="out" title="کوچک‌نمایی" aria-label="کوچک‌نمایی">−</button><button data-cam="full" title="بزرگ‌نمایی صحنه" aria-label="بزرگ‌نمایی صحنه"><i data-i="full"></i></button></div>
    <div class="hover" hidden></div>
    <div id="nodeinfo" hidden><button id="closeinfo" aria-label="بستن جزئیات">×</button><article></article></div>
-   <div class="legend"><span>حسگر</span><span>درخواست</span><span>کند</span><span>پاسخ</span><span>ناکام</span></div>
+   <div class="legend only17"><span>حسگر</span><span>درخواست</span><span>تکرار</span><span>پاسخ</span><span>قرنطینه</span></div>
+   <div class="legend demo16"><span>حسگر</span><span>درخواست</span><span>کند</span><span>پاسخ</span><span>ناکام</span></div>
   </div>
   <div class="tools">
    <label><i data-i="search"></i><select aria-label="بازرسی گره" id="inspect"></select></label>
+   <span class="only17" id="how17">برای بازرسی روی حسگر یا دروازه بزنید. زمان حرکت نمایشی است.</span>
    <span id="hint">برای چرخش بکشید. برای جزئیات روی یک گره بزنید.</span>
   </div>
   <div class="player" dir="ltr">
@@ -55,7 +68,36 @@
    <select id="speed" aria-label="سرعت پخش نسبت به سرعت نمایشی پایه"><option value="10">0.25×</option><option value="20">0.5×</option><option value="40" selected>1×</option><option value="80">2×</option><option value="160">4×</option></select>
   </div>
  </div>
- <aside class="pane">
+ <aside id="rail17" class="only17 pane">
+   <div id="traffic17">
+    <div class="between"><h2>ترافیک پیام</h2><time id="clock17" dir="ltr"></time></div>
+    <div class="between" id="measure17"><strong id="rate17">—</strong><span>پیام در ثانیه</span></div>
+    <svg id="spark17" viewBox="0 0 300 64" preserveAspectRatio="none" role="img" aria-label="نرخ ورود پیام در ۳۰ ثانیهٔ اخیر"></svg>
+    <div class="between" id="range17"><span>۳۰ ثانیهٔ اخیر</span><b id="peak17"></b></div>
+    <div id="sample17"><div>کل پیام‌ها<b id="total17">۰</b></div><div title="صدک نود و پنجم زمان رفت و برگشت، تا ۵۰۰ پیام اخیر">رفت‌وبرگشت <bdi>P95</bdi><b id="p9517" dir="ltr">—</b></div></div>
+   </div>
+   <div id="feed17">
+    <div class="between"><h3>جریان رویدادها</h3><button id="filter17" aria-pressed="false" title="فقط پیام‌های قرنطینه شده">فقط قرنطینه</button></div>
+    <div id="rows17" role="log" aria-live="off"></div>
+   </div>
+ </aside>
+ <section id="stats17" class="pane only17">
+  <div><i data-i="shield"></i><span>عبور</span><b id="pass17">۰</b></div>
+  <div><i data-i="shield"></i><span>قرنطینه</span><b id="hold17">۰</b></div>
+  <div><i data-i="reset"></i><span>ارسال مجدد رسید</span><b id="cached17">۰</b></div>
+  <div title="از اولین قرائت معتبر شمارنده"><i data-i="bolt"></i><span>توان میانگین</span><b dir="ltr" id="watts17">—</b></div>
+  <div title="از اولین قرائت معتبر شمارنده"><i data-i="wave"></i><span>انرژی تجمعی</span><b dir="ltr" id="joules17">—</b></div>
+ </section>
+ <section id="details17" class="only17">
+  <p id="note17"></p>
+  <details><summary>چگونه این داده‌ها را بخوانم؟</summary>
+   <p>هر نقطه نمایندهٔ یک حسگر مجازی است. دو مسیر بازتاب، دسته‌های فرد و زوج حسگرها را جدا می‌کنند. این دو مسیر، دو میزبان مستقل نیستند. نمایش حرکت پس از دریافت نتیجه آغاز می‌شود و برای خوانایی کندتر است. زمان ثبت‌شدهٔ رفت‌وبرگشت پیام از طول خط روی نقشه به دست نمی‌آید.</p>
+   <p>نرخ پیام، شمار نتایج دریافتی در ثانیهٔ گذشته است. هر نمونهٔ نمودار به یک ثانیه تعلق دارد. آخرین ستون هنوز در حال تکمیل است. هر بخش سبز دور دروازه تا پنج مسیر فعال در تصویر را نشان می‌دهد. صدک ۹۵ بر پایهٔ حداکثر ۵۰۰ نتیجهٔ اخیر محاسبه می‌شود. تغییر تعداد حسگر یا الگوی ارسال، جلسهٔ مرورگر را از نو آغاز می‌کند. تغییر نما جریان را متوقف می‌کند و با بازگشت، جلسه‌ای تازه باز می‌شود. در پس‌زمینه ممکن است مرورگر اجرا را محدود کند.</p>
+   <p>قرنطینه به معنای رد یک پیام بر پایهٔ قاعده است و سوءنیت را اثبات نمی‌کند. خط تیره به معنی نبودِ قرائت معتبر است. توان و انرژی، در صورت اتصال محلی و دسترسی به شمارنده، به بستهٔ پردازنده از شروع خوانش معتبر مربوط‌اند.</p>
+   <p><a href="./stream.js" target="_blank" rel="noopener">کد جریان و تصمیم دروازه ↗</a></p>
+  </details>
+ </section>
+ <aside class="pane demo16">
   <div class="meter">
    <div class="between"><h2>پاسخ در مهلت</h2><span id="status"></span></div>
    <div class="between rate"><strong id="success" dir="ltr">—</strong><small id="quality"></small></div>
@@ -129,6 +171,7 @@
  </article>
 </section>
 <section id="source" class="view pane paper" hidden>
+ <p><a href="./stream.js" target="_blank" rel="noopener">کد شبکهٔ زنده و دروازهٔ مرورگر ↗</a></p>
  <div class="between reviewrow"><h2>کد اجرایی شبیه‌ساز</h2><a href="./review.html">مرور پروندهٔ محلی ↗</a></div><p>یک سیاست را انتخاب کنید تا منطق واقعی همان تابع در این صفحه نمایش داده شود. نسخهٔ آموزشی، زمان‌ها و آمادگی را مدل می‌کند و اتصال بیرونی برقرار نمی‌کند.</p>
  <div id="methods"></div><p id="desc"></p>
  <div class="between"><a href="./simulation.js" target="_blank" rel="noopener">متن کامل موتور شبیه‌سازی ↗</a><button id="copy">کپی کد</button></div>
@@ -150,11 +193,11 @@
  <h3>مقایسهٔ روش‌های پیشین</h3>
  <p>هجوم ناگهانی و ۲۰۰ حسگر را انتخاب کنید. پخش را در لحظهٔ پر شدن ظرفیت نگه دارید. در فهرست بازرسی یک حسگر را باز کنید و رویداد بعدی را بزنید. در مقایسه، نخست دو روش FIFO60 و B11 را با زمان انتظار برابر بسنجید، سپس B10 را با انتظار کوتاه‌تر بررسی کنید. برای بررسی اثر اولویت محدود، B13 را با B11 بسنجید. برای دیدن حساسیت نتیجه، بذر را تغییر دهید. الگوی اختلال پایش همان تقویم هجوم را با اطلاعات کهنه یا ناقص به سیاست‌های متکی به پایش می‌دهد. در این مدل B11 به پایش وابسته نیست.</p>
  <h3>مقیاس زمان و شیوهٔ خواندن صفحه</h3>
- <p>نمای اولیه روی بخشی از دور نخست باز می‌شود. پیوند تنظیمات، الگو، شمار حسگر، بذر، سیاست و زمان همین لحظه را در خود دارد. پیوندی که در نسخهٔ محلی کپی می‌کنید فقط در همان پوشه کار می‌کند. برای شروع از زمان صفر، «اجرای دوباره» را بزنید. نشانه‌های نوار زمان برای روش جدید، اختلاف با <bdi>B13</bdi> و در دو روش فعال و سایه، اختلاف میان خودشان را نشان می‌دهند. در سرعت پایه، هر ثانیهٔ نمایش معادل ۴۰ میلی‌ثانیه از زمان مدل است. روی رویداد بزنید تا پخش در همان زمان متوقف شود. نمودار کنار شبکه سهم موفقیت تا لحظهٔ جاری را با احتساب درخواست‌های در حال پردازش نشان می‌دهد. بخش مقایسه همیشه نتیجهٔ پایان اجرا را نشان می‌دهد. مکان‌ هندسی گره‌ها و طول مسیرها نمایشی است.</p>
+ <p>در «آزمایش صف»، نمای اولیه روی بخشی از دور نخست باز می‌شود. پیوند تنظیمات، الگو، شمار حسگر، بذر، سیاست و زمان همین لحظه را در خود دارد. پیوندی که در نسخهٔ محلی کپی می‌کنید فقط در همان پوشه کار می‌کند. برای شروع از زمان صفر، «اجرای دوباره» را بزنید. نشانه‌های نوار زمان برای روش جدید، اختلاف با <bdi>B13</bdi> و در دو روش فعال و سایه، اختلاف میان خودشان را نشان می‌دهند. در سرعت پایه، هر ثانیهٔ نمایش معادل ۴۰ میلی‌ثانیه از زمان مدل است. روی رویداد بزنید تا پخش در همان زمان متوقف شود. نمودار کنار شبکه سهم موفقیت تا لحظهٔ جاری را با احتساب درخواست‌های در حال پردازش نشان می‌دهد. بخش مقایسه همیشه نتیجهٔ پایان اجرا را نشان می‌دهد. مکان‌ هندسی گره‌ها و طول مسیرها نمایشی است.</p>
  <h3>دامنهٔ علمی</h3>
- <p>تمام داده‌ها در مرورگر ساخته می‌شوند. این نمونه برای فهم سازوکار صف و سنجش کیفیت خدمت طراحی شده است. ارتباط شبکه، رمزنگاری، حسگر فیزیکی، ثبت بسته‌های واقعی و یادگیری مدل را اجرا نمی‌کند. مقادیر این صفحه را به‌عنوان یافتهٔ پایان‌نامه یا نتیجهٔ استقرار واقعی گزارش نکنید. کد روش‌ها و رویدادهای این اجرای مصنوعی قابل بررسی و دریافت‌اند. «پروندهٔ محلی» برای فایل سازگار نسخهٔ پیشین است. <a href="./MODEL.md" target="_blank" rel="noopener">جزئیات مدل و نحوهٔ بازتولید ↗</a></p>
+ <p>آزمایش صف و مقایسه‌های مرتبط با آن در مرورگر شبیه‌سازی می‌شوند. جریان زندهٔ صفحهٔ نخست مستقل از این مرحله است. این نمونه برای فهم سازوکار صف و سنجش کیفیت خدمت طراحی شده است. ارتباط شبکه، رمزنگاری، حسگر فیزیکی، ثبت بسته‌های واقعی و یادگیری مدل را اجرا نمی‌کند. مقادیر این صفحه را به‌عنوان یافتهٔ پایان‌نامه یا نتیجهٔ استقرار واقعی گزارش نکنید. کد روش‌ها و رویدادهای این اجرای مصنوعی قابل بررسی و دریافت‌اند. «پروندهٔ محلی» برای فایل سازگار نسخهٔ پیشین است. <a href="./MODEL.md" target="_blank" rel="noopener">جزئیات مدل و نحوهٔ بازتولید ↗</a></p>
 </section>
-<footer><span>اجرای محلی در مرورگر • زمان‌ها و پیام‌ها شبیه‌سازی شده‌اند</span><span dir="ltr">GATEWAY LAB &nbsp; / &nbsp; R16</span></footer>
+<footer><span class="only17">شبکهٔ زنده • محیط آزمایشگاهی</span><span class="demo16">اجرای محلی در مرورگر • زمان‌ها و پیام‌ها شبیه‌سازی شده‌اند</span><span dir="ltr">GATEWAY LAB &nbsp; / &nbsp; R17</span></footer>
 </main>
-<script src="./simulation.js?v=16"></script><script src="./visual.js?v=16"></script>
+<script src="./simulation.js?v=17"></script><script src="./stream.js?v=17"></script><script src="./visual.js?v=17"></script>
 </body></html>

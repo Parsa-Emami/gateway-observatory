@@ -1,4 +1,4 @@
-/* Gateway Observatory. No dependencies, network calls, telemetry or persistent state. */
+/* Gateway Observatory. Discrete-event experiment and shared network renderer. */
 (() => {
 'use strict';
 const $=q=>document.querySelector(q),all=q=>[...document.querySelectorAll(q)];
@@ -47,8 +47,8 @@ function resize(){
  ctx.setTransform(ratio,0,0,ratio,0,0);dirty=true;
 }
 new ResizeObserver(resize).observe(projectBox);
-function makeNodes(){
- nodes=[];const slots=opts.n===200?[19,25,31,36,42,47]:[12,16,20,24,28];
+function makeNodes(count=opts.n){
+ nodes=[];const slots=count===200?[19,25,31,36,42,47]:[12,16,20,24,28];
  for(const [row,n] of slots.entries()){
   const r=.395+.62*row/(slots.length-1);
   for(let j=0;j<n;j++){
@@ -60,7 +60,7 @@ function makeNodes(){
  const names=nodes.map(node=>'<option dir="ltr" value="'+node.key+'">'+nodeName(node.key)+'</option>').join('');
  $('#inspect').innerHTML='<option value="">بازرسی گره</option>'+names;
 }
-function nodeName(k){return ({gate:'Gateway',a:'Echo 01',b:'Echo 02'})[k]||name(k)}
+function nodeName(k){if(page==='stream' && ['a','b'].includes(k))return k==='a'?'Reply A':'Reply B';return ({gate:'Gateway',a:'Echo 01',b:'Echo 02'})[k]||name(k)}
 function poly(pts,line,fill,w=1){
  ctx.beginPath();
  for(const [i,p] of pts.entries())i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y);
@@ -74,9 +74,13 @@ function halo(p,r,c){
  const g=ctx.createRadialGradient(p.x,p.y,0,p.x,p.y,r);g.addColorStop(0,c);g.addColorStop(1,c.slice(0,7)+'00');
  ctx.fillStyle=g;ctx.fillRect(p.x-r,p.y-r,2*r,2*r);
 }
-function draw(){
+function sceneState(){return {active,opts,elapsed}}
+function draw(frame){
+ const live=!!frame,{active,opts,elapsed}=frame||sceneState();
+
  if(!width||!height||!active)return;
- const W=width,H=height,sy=Math.sin(yaw),cy=Math.cos(yaw),sp=Math.sin(pitch),cp=Math.cos(pitch);
+ const angle=yaw+(live&&!overhead&&!selected&&!drag&&!still17&&!turned17 ? .088*Math.sin(elapsed*.0027):0);
+ const W=width,H=height,sy=Math.sin(angle),cy=Math.cos(angle),sp=Math.sin(pitch),cp=Math.cos(pitch);
  const base=Math.min(W*.465,H*(.716-.22*limit((pitch-.65)/.61,0,1)))*zoom;
  const scale=limit(base/380,.63,1.5),tiny=W<560;
  const focusY=H*.502+(tiny?9:0);
@@ -160,13 +164,13 @@ function draw(){
  const traces=[];
  for(const q of high){
   const n=nodes[q.dev-1],s=q.server===1?a:b,g=origin;
-  const col=q.stage==='return'?colors.ok:q.slow?'#ffbd69':'#bca0ff';
+  const col=q.blocked?colors.drop:q.cached?colors.queue:q.stage==='return'?colors.ok:q.slow?'#ffbd69':'#bca0ff';
   const pt=pos(n),srv=pos(s);
   const point=(a,b,t,arc)=>P(a.x+(b.x-a.x)*t,a.z+(b.z-a.z)*t,a.y+(b.y-a.y)*t+arc*4*t*(1-t));
   const back=q.stage==='return';
   const traffic=back?[s,gate,n]:[n,gate,s];
-  const [from,to]=back?(q.progress<.35?traffic.slice(0,2):traffic.slice(1)):(q.stage==='server'?traffic.slice(1):traffic.slice(0,2));
-  const fraction=back?(q.progress<.35?q.progress/.35:(q.progress-.35)/.65):q.progress;
+  const [from,to]=q.cached&&back?[gate,n]:back?(q.progress<.35?traffic.slice(0,2):traffic.slice(1)):(q.stage==='server'?traffic.slice(1):traffic.slice(0,2));
+  const fraction=q.cached&&back?q.progress:back?(q.progress<.35?q.progress/.35:(q.progress-.35)/.65):q.progress;
   const lift=(to===n||from===n) ? .082 : .028;
   const mark=selected===String(q.dev)||hovered===String(q.dev);
   poly(Array.from({length:10},(_,i)=>point(n,gate,i/9,.082)),mark?'#ffffff':col+(q.stage==='queue'?'24':'50'),null,mark?2*scale:scale);
@@ -180,13 +184,18 @@ function draw(){
   }else{
    const trail=Array.from({length:10},(_,i)=>point(from,to,Math.max(0,fraction-(9-i)*.025),lift));
    const tip=trail.at(-1);
-   poly(trail,col+'c8',null,2*scale);
+   poly(trail,col+'c8',null,(live?2.35:2)*scale);
+   if(live&&fraction>.12){
+     const dx=tip.x-trail[5].x,dy=tip.y-trail[5].y,mag=Math.max(1,Math.hypot(dx,dy));
+     const corner=v=>({x:tip.x-scale*(dx*10+v*dy*4)/mag,y:tip.y-scale*(dy*10-v*dx*4)/mag});
+     poly([corner(-1),tip,corner(1)],col+'ce',null,1.4*scale);
+   }
    traces.push([tip,col,3.45]);
   }
  }
  for(const n of screen.slice(0,-3)){
   const live=work.get(n.n.id),token=marks.get(n.n.id);
-  const col=live?(live.slow?'#ffc477':live.stage==='return'?colors.ok:'#c1a1ff'):(token||'#7dbdff');
+  const col=live?(live.blocked?colors.drop:live.cached?colors.queue:live.slow?'#ffc477':live.stage==='return'?colors.ok:'#c1a1ff'):(token||'#7dbdff');
   const r=limit(n.s*.0064,1.25,4.1)*(live||token?1.42:1);
   if(live||token){halo(n,6*r,col+'99');arc(n.n,.019,.011,col+'a5',.9,0,tau,12)}
   const stem=pos(n.n,-.018);
@@ -254,7 +263,7 @@ function draw(){
   ctx.beginPath();ctx.roundRect(x-w*.5,y-h*.5,w,h,5);ctx.fillStyle='#0c1829ed';ctx.fill();ctx.strokeStyle=c+'80';ctx.lineWidth=.8;ctx.stroke();ctx.fillStyle=c;ctx.fillText(label,x,y+.5);
  }
  tag(gate,'GW · '+opts.method.toUpperCase(),colors.ok,tiny?-23:-34);
- tag(a,'ECHO 01','#b3c7ff',tiny?17:25);tag(b,'ECHO 02','#b3c7ff',tiny?17:25);
+ tag(a,live?'REPLY A':'ECHO 01','#b3c7ff',tiny?17:25);tag(b,live?'REPLY B':'ECHO 02','#b3c7ff',tiny?17:25);
  if(!tiny&&H>450&&Math.abs(yaw)<.15&&zoom<=1.06&&pitch<.7){
   const cloud={x:-.65,z:.74,y:0};
   tag(cloud,opts.n+' SENSORS','#9fceff',18);
@@ -315,6 +324,7 @@ function select(k){
 }
 function nodePanel(){
  if(!selected||!active)return;
+ if(page==='stream'){$('#nodeinfo article').innerHTML=Stream17.info(selected,nodeName(selected));return}
  const q=active.active.find(q=>String(q.dev)===selected);
  const row=(s,n)=>'<div class="between"><span>'+s+'</span><b>'+n+'</b></div>';
  let content='<h3 dir="ltr" style="text-align:right">'+nodeName(selected)+'</h3>';
@@ -344,7 +354,17 @@ function nodePanel(){
  }
  $('#nodeinfo article').innerHTML=content;
 }
+const still17=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let turned17=false;
 function tick(now){
+ if(page==='stream'){
+   if(!document.hidden&&now-lastPaint>=(still17?165:29)){
+     const frame=Stream17.frame(now);
+     if(now-lastPanel>180){Stream17.update(now);nodePanel();lastPanel=now}
+     draw(frame);lastPaint=now;
+   }
+   prev=now;requestAnimationFrame(tick);return;
+ }
  const dt=prev?Math.min(now-prev,120):0;prev=now;
  if(page==='network' && !document.hidden && now-lastPaint>=20 && (dirty||playing)){
   if(playing){
@@ -387,7 +407,7 @@ function pick(e){
  }
  return closest;
 }
-function turn(dx,dy){overhead=false;$('[data-cam=top]').setAttribute('aria-pressed','false');yaw+=dx;pitch=limit(pitch+dy,.2,1.34);dirty=true}
+function turn(dx,dy){turned17=true;overhead=false;$('[data-cam=top]').setAttribute('aria-pressed','false');yaw+=dx;pitch=limit(pitch+dy,.2,1.34);dirty=true}
 function zoomBy(f){zoom=limit(zoom*f,.62,2.8);dirty=true}
 function release(){
  drag=null;canvas.style.cursor='grab';hovered='';$('.hover').hidden=true;dirty=true;
@@ -418,7 +438,7 @@ document.addEventListener('keydown',e=>{
 });
 all('[data-cam]').forEach(button=>button.onclick=()=>{
  const a=button.dataset.cam;
- if(a==='home'||a==='top'){
+ if(a==='home'||a==='top'){turned17=false;
   overhead=a==='top'&&!overhead;
   $('[data-cam=top]').setAttribute('aria-pressed',String(overhead));
   yaw=0;pitch=overhead?1.28:.56;zoom=1;dirty=true
@@ -441,7 +461,7 @@ $('#scrub').oninput=e=>{setPlay(false);seek(+e.target.value)};
 $('#speed').onchange=e=>rate=+e.target.value;
 $('#again').onclick=()=>{go('network');renderRun(true)};
 $('#export').onclick=()=>{
- const data=JSON.stringify({label:'SYNTHETIC — educational model only',version:'R16',illustrativeLayer:{mode:'separate synthetic message stream, independent of service',enforce,rows:Lab.monitor(result,enforce),energyCase:$('#condition16').value,example:sampleEnergy()},config:Lab.config,comparison,run:result},null,2);
+ const data=JSON.stringify({label:'SYNTHETIC — educational model only',version:'R17',illustrativeLayer:{mode:'separate synthetic message stream, independent of service',enforce,rows:Lab.monitor(result,enforce),energyCase:$('#condition16').value,example:sampleEnergy()},config:Lab.config,comparison,run:result},null,2);
  const link=document.createElement('a');link.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));
  link.download='synthetic-'+opts.method+'-'+opts.scenario+'-'+opts.n+'-'+opts.seed+'.json';
  link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1500);
@@ -466,11 +486,19 @@ $('#sensitivityPriority').onclick=()=>{
 let resume=false;
 function go(target){
  if(target===page)return;
+ if(page==='stream'){
+   Stream17.stop();select('');$('#origin17').textContent='شبیه‌سازی با دادهٔ مصنوعی';
+ }
+ document.body.classList.toggle('live17',target==='stream');
  if(page==='monitor')stopMessages();
  if(page==='network'){resume=playing;setPlay(false)}
- page=target;if(page==='compare')matrix();if(page==='monitor')showMonitor();
+ const restore=page==='stream';page=target;if(restore)makeNodes();if(page==='compare')matrix();if(page==='monitor')showMonitor();
  all('[data-page]').forEach(el=>el.dataset.page===page?el.setAttribute('aria-current','page'):el.removeAttribute('aria-current'));
- all('.view').forEach(el=>el.hidden=el.id!==page);
+ all('.view').forEach(el=>el.hidden=el.id!==(page==='stream'?'network':page));
+ if(page==='stream'){
+   $('.hover').hidden=true;hovered='';
+   Stream17.start(count=>{select('');makeNodes(count);resize()},select);
+ }
  if(page==='network'){resize();setPlay(resume&&elapsed<result.duration)}
 }
 all('[data-page]').forEach(el=>el.onclick=()=>go(el.dataset.page));
@@ -665,7 +693,14 @@ $('#share').onclick=async()=>{
 };
 resize();renderRun();
 if(/^\d+$/.test(launch.get('at'))){setPlay(false);seek(Number(launch.get('at')))}
-if(['compare','source','guide','monitor'].includes(launch.get('page')))go(launch.get('page'));
+if(Stream17.requested||!['network','compare','source','guide','monitor'].includes(launch.get('page')))go('stream');
+else if(launch.get('page')==='network'){
+ document.body.classList.remove('live17');
+ $('[data-page=stream]').removeAttribute('aria-current');
+ $('[data-page=network]').setAttribute('aria-current','page');
+ $('#origin17').textContent='شبیه‌سازی با دادهٔ مصنوعی';
+ resize();
+}else go(launch.get('page'));
 if(page==='monitor'){
  const frame=launch.get('frame'),kind=launch.get('power');
  enforce=launch.get('mode')!=='audit';

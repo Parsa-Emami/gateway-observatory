@@ -1,4 +1,29 @@
-# مدل آموزشی دروازه
+# شبکهٔ زنده و آزمایش صف
+
+## دو مسیر پایش زنده
+
+روی سایت عمومی، پردازشگر وب از هر حسگر مجازی شمارهٔ توالی و یک مقدار مصنوعی دریافت می‌کند. اگر شماره و مقدار با آخرین پیام پذیرفته‌شده برابر باشند، پاسخ مجدد داده می‌شود. شمارهٔ قدیمی، فاصلهٔ بیش از چهار یا جهش بیش از دوازده واحد نسبت به آخرین مقدار پذیرفته‌شده به قرنطینه می‌انجامد. در این مثال تنها پیام پذیرفته‌شده سابقه را جلو می‌برد. این قاعدهٔ آموزشی بدون آموزش مدل اجرا می‌شود. در حالت محلی، تصمیم‌ها از فرایند بیرونی می‌آیند و در مرورگر دوباره محاسبه نمی‌شوند.
+
+### Stream contract and scope
+
+On public pages the worker receives no event labels. The client walks the sensor indices by a stride of 73 modulo 100 or 200, with one outstanding request per client. Every message is generated at runtime. The four arrival modes use one message per nominal 55 ms, eight per 290 ms, four per 56 ms or a variable count and delay. Rendering, platform load and background throttling change the achieved rate. Frames in the display are delayed for visibility after completion, including both directions for successful messages. The split between reply A and B is by sensor parity. At most 120 recent paths are drawn concurrently. Each active arc at the gateway represents up to five displayed paths, capped at ten arcs. This visual encoding does not measure actual slot occupancy.
+
+The optional local lab adapter serves these same static files. With HTTP host 127.0.0.1 and query parameter `live=tls` only, the page instead opens an EventSource to `/events` on its own origin. Each unnamed SSE message contains one JSON record with the following fields.
+
+| Field | Meaning |
+|---|---|
+| id | Increasing nonnegative integer per stream |
+| sensor | Virtual sensor identifier from 1 through 200 |
+| seq, value | Integer sequence and synthetic sensor value |
+| decision | pass, hold or cached |
+| reason | normal, jump, stale, retry, drift or invalid |
+| ts | Sender event time in epoch milliseconds |
+| latency_ms | Application round trip in milliseconds |
+| energy_j, power_w | Package energy since the first valid read and corresponding average power, or both null |
+
+Only validated numeric fields and known labels are used. The view discards malformed or out-of-order records. Gateway inspection displays the count of discarded records plus sequence gaps, so these may count the same missing event twice. It is a diagnostic count. The live rate counts messages received by the page in the previous second. The plot uses non-overlapping one-second bins, including the current partial second. P95 is the nearest-rank percentile of the latest 500 round trips, or all observations if fewer. Cumulative totals restart on stream reconnection. Endpoints, units and denominators differ from the simulation below. Neither execution path observes external network users or traffic.
+
+## مدل آموزشی آزمایش صف
 
 هر رویداد با استفاده از بذر و الگوی بار، در حافظهٔ مرورگر ساخته می‌شود. سه دور اجرا در هر الگو داریم. در هر دور هر حسگر یک‌ بار درخواست می‌فرستد. برای مقایسهٔ ده روش، زمان درخواست‌ها، تأخیرها و حجم کار برای همه یکسان است. دو خدمت تصویری مقصدهای منطقی هستند. محاسبات، زمان واقعی شبکه یا اجرای واقعی TLS را اندازه نمی‌گیرند.
 
